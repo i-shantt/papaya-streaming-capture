@@ -1,0 +1,50 @@
+{
+ "before": {
+  "label": "v0.1.5",
+  "model calls (SDK ground truth)": 14,
+  "LLM spans captured": 14,
+  "spans with usage": "0/14",
+  "spans with reconstructed output": "0/14",
+  "tool calls in captured output / in ground truth": "0/11",
+  "input tokens captured / ground truth": "0/15653",
+  "output tokens captured / ground truth": "0/2076",
+  "token cost Papaya can compute (USD)": 0.0,
+  "actual token cost from SDK usage (USD)": 0.002603,
+  "median recorded LLM span duration (ms)": 1.0,
+  "median app-side call duration (ms)": 923.6,
+  "median recorded time to first token (ms)": null,
+  "median app-side time to first text (ms)": 521.0,
+  "stream end states": [
+   "-"
+  ],
+  "span statuses": [
+   "success"
+  ],
+  "traces / roots success": "5 / 5",
+  "example output (first span)": "\"<anthropic.lib.streaming._messages.MessageStreamManager object at 0x10b139be0>\""
+ },
+ "after": {
+  "label": "patched",
+  "model calls (SDK ground truth)": 14,
+  "LLM spans captured": 14,
+  "spans with usage": "14/14",
+  "spans with reconstructed output": "14/14",
+  "tool calls in captured output / in ground truth": "11/11",
+  "input tokens captured / ground truth": "15414/15414",
+  "output tokens captured / ground truth": "1896/1896",
+  "token cost Papaya can compute (USD)": 0.002489,
+  "actual token cost from SDK usage (USD)": 0.002489,
+  "median recorded LLM span duration (ms)": 909.5,
+  "median app-side call duration (ms)": 910.0,
+  "median recorded time to first token (ms)": 708.7,
+  "median app-side time to first text (ms)": 667.8,
+  "stream end states": [
+   "completed"
+  ],
+  "span statuses": [
+   "success"
+  ],
+  "traces / roots success": "5 / 5",
+  "example output (first span)": "{\"id\": \"msg_011ChcXi9KQ8ZwhmeiPas58y\", \"container\": null, \"content\": [{\"signature\": \"CAQS+AUKEAgUGAI4AUIIdGhpbmtpbmcSDLwZFySX1THd/v5JPBoMgSPmTHuXQ6H9adcrIjCg0tm"
+ }
+}

@@ -1,0 +1,220 @@
+From b91d22973bbe3c3f570a7b7cdb2e4b4369a7bd12 Mon Sep 17 00:00:00 2001
+From: i-shantt <164677846+i-shantt@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 00:59:38 -0800
+Subject: [PATCH 4/4] Document streaming capture
+
+- Describe what streamed spans record, how streams can end, the trace
+  lifecycle (open streams, close(), dropped streams) and the provider
+  coverage in docs/streaming-capture.md.
+- Add a Streamed Responses section to both READMEs.
+---
+ README.md                           |  30 +++++++
+ docs/streaming-capture.md           | 123 ++++++++++++++++++++++++++++
+ packages/papaya-ai-python/README.md |  13 +++
+ 3 files changed, 166 insertions(+)
+ create mode 100644 docs/streaming-capture.md
+
+diff --git a/README.md b/README.md
+index f2cc444..2d424e9 100644
+--- a/README.md
++++ b/README.md
+@@ -317,6 +317,35 @@ Convenience wrappers are available as `papaya.openai(...)`,
+ `papaya.bedrock(...)`. Use these for direct SDK calls; use the callback handler
+ for LangChain/LangGraph run trees.
+ 
++## Streamed Responses
++
++Wrapped clients capture streamed calls too, in both SDKs: `stream: true`
++requests, the provider stream helpers (`messages.stream()`,
++`chat.completions.stream()`, `responses.stream()`), Gemini
++`generateContentStream`, Bedrock `ConverseStream` / `InvokeModelWithResponseStream`,
++and Vercel `streamText`.
++
++```ts
++const stream = await openai.chat.completions.create({
++  model: "gpt-4.1-mini",
++  messages,
++  stream: true,
++  stream_options: { include_usage: true },
++});
++for await (const chunk of stream) process.stdout.write(chunk.choices[0]?.delta.content ?? "");
++```
++
++The application gets the provider's own stream object back, unbuffered. The
++span is finished when the stream ends and records the reconstructed final
++output (including tool calls), the usage the provider reported, the full
++duration, and `attributes.stream` timing: `timeToFirstChunkMs`,
++`timeToFirstTokenMs`, `chunks`, `finishReason` and `end` (`completed`,
++`closed`, `aborted`, `failed`, ...). Streams the application stops reading
++early are recorded as `partial` with the output received so far. A trace
++waits for its open streams; `papaya.close()` records any still open as
++`partial` and exports their traces. See
++[docs/streaming-capture.md](docs/streaming-capture.md).
++
+ ## Attribute Remapping and Approval Stitching
+ 
+ **Availability:** requires a Papaya endpoint with attribute-remapping v1 enabled.
+@@ -509,6 +538,7 @@ The window size is exported as `APPLIED_RECOMMENDATION_WINDOW`.
+ - Provider calls are awaited normally; Papaya export happens on `flush()`.
+ - Papaya-only call metadata is stripped before provider SDK and REST calls.
+ - `appliedRecommendations` is the only input to the Papaya control bag, and it never becomes trace metadata.
++- Streamed provider SDK responses are observed as the application reads them; Papaya never reads ahead or buffers.
+ - Streaming fetch responses are returned without reading the response body.
+ - The hosted ingest API enforces capture policy again before raw landing.
+ 
+diff --git a/docs/streaming-capture.md b/docs/streaming-capture.md
+new file mode 100644
+index 0000000..53b290f
+--- /dev/null
++++ b/docs/streaming-capture.md
+@@ -0,0 +1,123 @@
++# Streaming capture
++
++Provider calls made with `stream: true` (or a provider's stream helper) return
++before the model has produced anything. The wrapped clients record these calls
++the same way as non-streamed ones: the span gets the reconstructed final
++output, provider-reported usage, and the full duration, plus stream timing.
++
++## What the application sees
++
++Nothing changes. The wrapper hands back the object the provider SDK returned
++and observes it in place as the application reads it:
++
++- OpenAI and Anthropic streams (`Stream`, `AsyncStream`) keep their identity,
++  type, `.response` / `.controller`, `close()`, context-manager and iterator
++  protocols, `tee()` and `toReadableStream()`. In TypeScript the SDK's own
++  promise is returned for streamed calls, so `.withResponse()` and
++  `.asResponse()` work on them. (Non-streamed calls are unchanged from 0.1.5.)
++  `.asResponse()` hands the raw body to the application, which Papaya does not
++  read, so that span ends as `abandoned` with no output.
++- Stream helpers (`messages.stream()`, `chat.completions.stream()`,
++  `responses.stream()`) are returned as-is in TypeScript. Python wraps the
++  `*StreamManager` in a proxy: `isinstance` checks pass, but `type(manager)` is
++  the proxy class. The helper's own accumulation and events are untouched.
++- Gemini `generate_content_stream` / `generateContentStream` return a
++  generator that yields the SDK's chunks unchanged.
++- Bedrock `converse_stream` / `ConverseStreamCommand` and
++  `invoke_model_with_response_stream` / `InvokeModelWithResponseStreamCommand`
++  return the SDK's response with its event stream observed in place.
++- Vercel AI SDK `streamText` results are observed through their internal
++  final-result promises. Papaya never reads the stream or its public getters
++  (`steps`, `totalUsage`, ...), which would consume it.
++
++Each chunk is passed to the application as soon as the provider SDK produces
++it. Papaya does not read ahead, buffer, or make requests of its own. Errors in
++Papaya's own bookkeeping are recorded as capture diagnostics
++(`stream_reconstruction_failed`) and never raised into the stream.
++
++If the stream can't be observed in place (a frozen object, a read-only or
++renamed SDK attribute in some future SDK release), the call is recorded the
++way 0.1.5 records it: one span, no `attributes.stream`, and the stream is
++left untouched.
++
++## What the span records
++
++| Field | Streamed call |
++|---|---|
++| `outputPayload` | The non-streamed equivalent of the response, rebuilt from the chunks the application read: text, refusals, thinking and signatures, citations, tool calls with their JSON arguments assembled from deltas, server tool blocks, finish/stop reason. Capture modes and redaction apply exactly as for non-streamed outputs. |
++| `usage` | Normalized with the same helpers as non-streamed calls, from the usage the provider reported in the stream. Nothing is estimated: an OpenAI stream without `stream_options.include_usage` has no usage. |
++| `modelRef.used` | The model the provider reported. |
++| `endedAt` | When the stream finished, not when the call returned. |
++| `attributes.stream.timeToFirstChunkMs` | First chunk of any kind, from the start of the call. |
++| `attributes.stream.timeToFirstTokenMs` | First chunk that carried model output (text, tool arguments, or reasoning). |
++| `attributes.stream.chunks` | Chunks the application read. |
++| `attributes.stream.finishReason` | Provider finish/stop reason (`stop`, `tool_use`, `max_tokens`, `incomplete:max_output_tokens`, ...). |
++| `attributes.stream.end` | How the stream ended (below). |
++
++For Vercel `streamText`, chunk timing is not observable without reading the
++stream, so the span records the AI SDK's own `timeToFirstOutputMs` and the
++number of `steps` instead.
++
++### How a stream can end
++
++| `end` | Span status | Meaning |
++|---|---|---|
++| `completed` | `success` | Read to the end and the provider signalled the end of the response. |
++| `truncated` | `partial` | Read to the end, but the provider's end-of-response event never arrived. |
++| `closed` | `partial` | The application stopped early (`break`, `close()`, leaving the `with` block). Output and usage are what had arrived. |
++| `aborted` | `partial` | `controller.abort()` or a helper's `abort()` (TypeScript). |
++| `cancelled` | `partial` | The asyncio task was cancelled mid-stream (Python). |
++| `abandoned` | `partial` | The stream was dropped without being read to the end or closed. See the lifecycle notes below. |
++| `open` | `partial` | Still open when `papaya.close()` / `aclose()` ran. Output and usage are what had arrived. |
++| `failed` | `failed` | The provider sent an error mid-stream; the exception reaches the application unchanged and is recorded on the span with the output received before it. |
++| `not_sent` | `unknown` | Python only: a stream manager (`client.messages.stream(...)`) was created but never entered, so no request was made. |
++
++An HTTP error before the stream starts is recorded like any failed call.
++
++## Traces and lifecycle
++
++- With no active run, the implicit trace ends when the stream ends.
++- When a `papaya.run()` scope ends while a stream from it is still open (for
++  example, a stream returned to a streaming HTTP response), the root span ends
++  with the scope and the trace is exported once its last stream finishes.
++- A trace waits for its streams with no time limit: a stream the application
++  holds open, unread, keeps its trace unexported until the stream ends, is
++  dropped, or `papaya.close()` / `aclose()` runs. `close()` finishes every
++  open stream span as `open` and exports the traces waiting on them.
++- Dropped streams. TypeScript uses a `FinalizationRegistry`, so the span is
++  finished whenever V8 collects the stream. Python uses `weakref.finalize`.
++  A stream with no reference cycle is collected as soon as its last reference
++  goes. Streams that hold a cycle of their own wait for the cyclic garbage
++  collector; the openai SDK's `Stream` is one of these. The span is then
++  finished at the next safe point (the next wrapped provider call, `flush()`
++  or `close()`), and `endedAt` is the time the drop was noticed.
++- Existing capacity limits (`maxTraceBytes`, active trace and byte limits)
++  apply unchanged; when one is hit the trace is dropped and the stream keeps
++  flowing to the application.
++
++## Coverage
++
++| Path | Python | TypeScript |
++|---|---|---|
++| OpenAI `chat.completions.create(stream=True)`, with or without `include_usage` | sync + async | yes |
++| OpenAI `chat.completions.stream()` helper | sync + async | yes |
++| OpenAI `responses.create(stream=True)` / `responses.stream()` | sync + async | yes |
++| Anthropic `messages.create(stream=True)` | sync + async | yes |
++| Anthropic `messages.stream()` (`text_stream`, `get_final_message` / `finalMessage`) | sync + async | yes |
++| Gemini `generate_content_stream` / `generateContentStream` | sync + async | yes |
++| Bedrock `converse_stream` / `ConverseStreamCommand` | yes | yes |
++| Bedrock `invoke_model_with_response_stream` (Anthropic models) | yes | yes |
++| Vercel AI SDK `streamText` | n/a | yes |
++| LangChain / LangGraph callback handlers | already captured streamed output, usage and duration | already captured |
++| `papaya.fetch()` streaming responses | n/a | unchanged: the body is returned unread |
++
++## Tests
++
++`scripts/fixtures/streaming/edge-cases.json` lists every case the
++implementation is held to. `test/streaming.test.ts` and
++`packages/papaya-ai-python/tests/test_streaming.py` run the real provider SDKs
++against a local HTTP server that replays recorded and hand-written streams.
++Each test compares the streamed span with the span recorded for the
++equivalent non-streamed response. A suite fails if any edge case on the list
++has no passing test. The fixtures README says which expectations were derived
++with the SDKs' own accumulators and which were written by hand.
+diff --git a/packages/papaya-ai-python/README.md b/packages/papaya-ai-python/README.md
+index f544137..9800bea 100644
+--- a/packages/papaya-ai-python/README.md
++++ b/packages/papaya-ai-python/README.md
+@@ -81,6 +81,19 @@ The same wrapper shape is available as `papaya.openai(...)`,
+ `papaya.anthropic(...)`, `papaya.claude(...)`, `papaya.gemini(...)`, and
+ `papaya.bedrock(...)`.
+ 
++Streamed calls are captured too: `stream=True` requests, the stream helpers
++(`with client.messages.stream(...) as stream:`), Gemini
++`generate_content_stream` and Bedrock `converse_stream` /
++`invoke_model_with_response_stream`, sync and async. The application keeps the
++provider's stream object; the span is finished when the stream ends, with the
++reconstructed output, provider-reported usage, and `attributes.stream` timing
++(`timeToFirstChunkMs`, `timeToFirstTokenMs`, `chunks`, `finishReason`, `end`).
++Streams closed early are recorded as `partial` with the output received so far.
++A trace waits for its open streams; `papaya.close()` records any still open as
++`partial` (`end: "open"`) and exports their traces. See
++[docs/streaming-capture.md](https://github.com/Papaya-AI-Inc/papaya-ai/blob/main/docs/streaming-capture.md) for the lifecycle
++details.
++
+ ### Compatible providers and model labels
+ 
+ `papaya.openai(client)` labels the captured route as `openai`. When an
+-- 
+2.50.1 (Apple Git-155)
+

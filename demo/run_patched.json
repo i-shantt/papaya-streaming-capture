@@ -1,0 +1,3393 @@
+{
+ "label": "patched",
+ "papaya_ai": "0.1.5",
+ "papaya_ai_file": "papaya-ai/packages/papaya-ai-python/src/papaya_ai/__init__.py",
+ "anthropic": "2.16.0",
+ "truth": [
+  {
+   "task": 0,
+   "turn": 0,
+   "stop_reason": "tool_use",
+   "input_tokens": 867,
+   "output_tokens": 99,
+   "cache_read_input_tokens": 0,
+   "cache_creation_input_tokens": 0,
+   "tool_calls": [
+    "get_reservation_details"
+   ],
+   "app_ttft_ms": null,
+   "app_duration_ms": 861.7
+  },
+  {
+   "task": 0,
+   "turn": 1,
+   "stop_reason": "tool_use",
+   "input_tokens": 1061,
+   "output_tokens": 82,
+   "cache_read_input_tokens": 0,
+   "cache_creation_input_tokens": 0,
+   "tool_calls": [
+    "get_flight_status"
+   ],
+   "app_ttft_ms": null,
+   "app_duration_ms": 596.6
+  },
+  {
+   "task": 0,
+   "turn": 2,
+   "stop_reason": "end_turn",
+   "input_tokens": 1168,
+   "output_tokens": 55,
+   "cache_read_input_tokens": 0,
+   "cache_creation_input_tokens": 0,
+   "tool_calls": [],
+   "app_ttft_ms": 423.7,
+   "app_duration_ms": 606.4
+  },
+  {
+   "task": 1,
+   "turn": 0,
+   "stop_reason": "tool_use",
+   "input_tokens": 861,
+   "output_tokens": 130,
+   "cache_read_input_tokens": 0,
+   "cache_creation_input_tokens": 0,
+   "tool_calls": [
+    "get_reservation_details"
+   ],
+   "app_ttft_ms": 783.1,
+   "app_duration_ms": 877.3
+  },
+  {
+   "task": 1,
+   "turn": 1,
+   "stop_reason": "end_turn",
+   "input_tokens": 1091,
+   "output_tokens": 211,
+   "cache_read_input_tokens": 0,
+   "cache_creation_input_tokens": 0,
+   "tool_calls": [],
+   "app_ttft_ms": 1100.5,
+   "app_duration_ms": 1537.4
+  },
+  {
+   "task": 2,
+   "turn": 0,
+   "stop_reason": "tool_use",
+   "input_tokens": 874,
+   "output_tokens": 99,
+   "cache_read_input_tokens": 0,
+   "cache_creation_input_tokens": 0,
+   "tool_calls": [
+    "get_reservation_details"
+   ],
+   "app_ttft_ms": null,
+   "app_duration_ms": 1637.9
+  },
+  {
+   "task": 2,
+   "turn": 1,
+   "stop_reason": "tool_use",
+   "input_tokens": 1068,
+   "output_tokens": 345,
+   "cache_read_input_tokens": 0,
+   "cache_creation_input_tokens": 0,
+   "tool_calls": [
+    "get_flight_status",
+    "search_direct_flights"
+   ],
+   "app_ttft_ms": null,
+   "app_duration_ms": 2159.5
+  },
+  {
+   "task": 2,
+   "turn": 2,
+   "stop_reason": "tool_use",
+   "input_tokens": 1542,
+   "output_tokens": 228,
+   "cache_read_input_tokens": 0,
+   "cache_creation_input_tokens": 0,
+   "tool_calls": [
+    "cancel_reservation"
+   ],
+   "app_ttft_ms": null,
+   "app_duration_ms": 1560.2
+  },
+  {
+   "task": 2,
+   "turn": 3,
+   "stop_reason": "end_turn",
+   "input_tokens": 1797,
+   "output_tokens": 117,
+   "cache_read_input_tokens": 0,
+   "cache_creation_input_tokens": 0,
+   "tool_calls": [],
+   "app_ttft_ms": 711.9,
+   "app_duration_ms": 1196.3
+  },
+  {
+   "task": 3,
+   "turn": 0,
+   "stop_reason": "tool_use",
+   "input_tokens": 865,
+   "output_tokens": 161,
+   "cache_read_input_tokens": 0,
+   "cache_creation_input_tokens": 0,
+   "tool_calls": [
+    "get_flight_status",
+    "get_flight_status"
+   ],
+   "app_ttft_ms": 535.6,
+   "app_duration_ms": 921.4
+  },
+  {
+   "task": 3,
+   "turn": 1,
+   "stop_reason": "end_turn",
+   "input_tokens": 1108,
+   "output_tokens": 51,
+   "cache_read_input_tokens": 0,
+   "cache_creation_input_tokens": 0,
+   "tool_calls": [],
+   "app_ttft_ms": 517.9,
+   "app_duration_ms": 646.8
+  },
+  {
+   "task": 4,
+   "turn": 0,
+   "stop_reason": "tool_use",
+   "input_tokens": 863,
+   "output_tokens": 61,
+   "cache_read_input_tokens": 0,
+   "cache_creation_input_tokens": 0,
+   "tool_calls": [
+    "get_reservation_details"
+   ],
+   "app_ttft_ms": null,
+   "app_duration_ms": 550.2
+  },
+  {
+   "task": 4,
+   "turn": 1,
+   "stop_reason": "tool_use",
+   "input_tokens": 1019,
+   "output_tokens": 182,
+   "cache_read_input_tokens": 0,
+   "cache_creation_input_tokens": 0,
+   "tool_calls": [
+    "cancel_reservation"
+   ],
+   "app_ttft_ms": null,
+   "app_duration_ms": 1022.9
+  },
+  {
+   "task": 4,
+   "turn": 2,
+   "stop_reason": "end_turn",
+   "input_tokens": 1230,
+   "output_tokens": 75,
+   "cache_read_input_tokens": 0,
+   "cache_creation_input_tokens": 0,
+   "tool_calls": [],
+   "app_ttft_ms": 667.8,
+   "app_duration_ms": 898.7
+  }
+ ],
+ "traces": [
+  {
+   "workflowKey": "airline_support",
+   "sessionId": "task-0",
+   "traceId": "trace_LRpgjPbHg1Fu7rD3SmcofQ",
+   "runId": "run_Rk_APqko_r2yJyMSGyNR2g",
+   "rootSpanId": "span_OQr6Rr3eGdPpMpLRe14d5Q",
+   "spans": [
+    {
+     "spanId": "span_OQr6Rr3eGdPpMpLRe14d5Q",
+     "name": "airline_support",
+     "kind": "workflow",
+     "startedAt": "2026-12-02T07:47:50.994Z",
+     "status": "success",
+     "attributes": {
+      "project": "default",
+      "environment": "development",
+      "metadata": null
+     },
+     "endedAt": "2026-12-02T07:47:53.059Z"
+    },
+    {
+     "spanId": "span_68x7RDv6nnNZumGG9TGazA",
+     "parentSpanId": "span_OQr6Rr3eGdPpMpLRe14d5Q",
+     "name": "claude.messages.stream",
+     "kind": "llm",
+     "startedAt": "2026-12-02T07:47:50.994Z",
+     "status": "success",
+     "inputPayload": {
+      "contentType": "json",
+      "value": {
+       "model": "claude-haiku-5-5",
+       "max_tokens": 1024,
+       "system": "You are an airline customer service agent. Use the tools to look things up; never guess. Policy: basic_economy reservations cannot be cancelled unless the airline cancelled the flight. Reservations with insurance may be cancelled for health or weather reasons. Business reservations may always be cancelled. Keep answers short. The user has already confirmed any action they ask for.",
+       "tools": [
+        {
+         "name": "get_reservation_details",
+         "description": "Look up a reservation by its 6-character id.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "reservation_id": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "reservation_id"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "get_flight_status",
+         "description": "Status of a flight on a date (YYYY-MM-DD).",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "flight_number": {
+            "type": "string"
+           },
+           "date": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "flight_number",
+           "date"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "search_direct_flights",
+         "description": "Direct flights between two airports on a date.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "origin": {
+            "type": "string"
+           },
+           "destination": {
+            "type": "string"
+           },
+           "date": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "origin",
+           "destination",
+           "date"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "cancel_reservation",
+         "description": "Cancel a reservation. Only allowed if the policy permits it.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "reservation_id": {
+            "type": "string"
+           },
+           "reason": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "reservation_id",
+           "reason"
+          ]
+         },
+         "eager_input_streaming": true
+        }
+       ],
+       "messages": [
+        {
+         "role": "user",
+         "content": "Hi, I'm Mia (mia_li_3668). Is my flight on reservation ZFA04Y on time?"
+        }
+       ]
+      },
+      "redactionState": "full",
+      "byteLength": 1646
+     },
+     "modelRef": {
+      "provider": "claude",
+      "requested": "claude-haiku-5-5",
+      "used": "claude-haiku-5-5"
+     },
+     "attributes": {
+      "provider": "claude",
+      "method": "messages.stream",
+      "workflowKey": "airline_support",
+      "workflowLabel": null,
+      "sessionId": "task-0",
+      "conversationId": null,
+      "userId": null,
+      "organizationId": null,
+      "metadata": null,
+      "stream": {
+       "timeToFirstChunkMs": 712.309,
+       "timeToFirstTokenMs": 747.576,
+       "chunks": 12,
+       "end": "completed",
+       "finishReason": "tool_use"
+      }
+     },
+     "endedAt": "2026-12-02T07:47:51.855Z",
+     "outputPayload": {
+      "contentType": "json",
+      "value": {
+       "id": "msg_011ChcXi9KQ8ZwhmeiPas58y",
+       "container": null,
+       "content": [
+        {
+         "signature": "CAQS+AUKEAgUGAI4AUIIdGhpbmtpbmcSDLwZFySX1THd/v5JPBoMgSPmTHuXQ6H9adcrIjCg0tmtgIz3KFlm7PoR1MCS5+zsyJz5PYTz0suN7MgqcYpnHKNbRVoXzot9WLyC5EUqlQWzEpR6wLP52hNpEYxInpCxZXXo0Gc/2UA67fL8mf9nblL1CR+iwnp252MoQPf9XJSOK26rDnTKAuirn6Gqr4vw2fvo5UkMghb1T80/ArGUOftgN1vG/7PRBdnWTIQQNFch5SsqDle0N0Sdg50KRxfZF0d39gM6oWKiETGrHudD2PWS8psdLC29SlY38OFjAc8iywo1hzjM5GHbqmwiH/NkpQBZTjzMSGPFrBz3hULYoAgdO0r19MistFzHntz/DSAWHaKHFqiHTRTiC260Ybg9lTL8K3MjcHqj/KNpAa77DfizrwWJMWSYxPlZf/AK019JF00xGJe/h1EFj/41+N+p2ORWALtPk74p/sfQl8d3CAMKJosBpTHB0FO3IIsFk9W/e52B6NwmTUOvWiHcHyA0nPgVm5noww/sDcmQbHSUUyUpou9+SbcNJz15d8AKOsvdVViKtPasXd5uMFGO0SMCMDQYcFl5pZfDgY2+YJ973+3wc4DrsDVVQmXBT6T0KjyBUAdS8Lwr+Lv77elAHyiOP4k9wfLJHkYSYYowwUzXwczuQ/Su5D5W9VwwtphtdR26zGYUuy1VSLWFscpchYOwpPLhN0H82JW3e9i2zs2Vloq5fgvZDl7hoaZdYhZpkopTtgZOMbJTS9I4N9GEsEs6Y7gMnA2Fn2+mYbDsTxPxmcWBpgwZvfc6/MbKefbubLutUpUrrrrgL+KOWXnulzjwYTvV0YiNFug8Z/ZEJD2DL3DqFDarDTIILBpWC3hTA5fwVg93PScbTEW61qqVesuVQBKG7+jCnlxN+KHOsqSJuSfHfPOgeHx2rRib7kjLz+o1Ovbef0SG9KZdEUqmFP6Ovon0jR9cDUgV44pok+UTcQdNEwWZGAE=",
+         "thinking": "",
+         "type": "thinking"
+        },
+        {
+         "id": "toolu_01TszoCbsWLi3uv5iC2d24UT",
+         "caller": {
+          "type": "direct"
+         },
+         "input": {
+          "reservation_id": "ZFA04Y"
+         },
+         "name": "get_reservation_details",
+         "type": "tool_use",
+         "toolset_name": null
+        }
+       ],
+       "diagnostics": null,
+       "model": "claude-haiku-5-5",
+       "role": "assistant",
+       "stop_details": null,
+       "stop_reason": "tool_use",
+       "stop_sequence": null,
+       "type": "message",
+       "usage": {
+        "cache_creation": {
+         "ephemeral_1h_input_tokens": 0,
+         "ephemeral_5m_input_tokens": 0
+        },
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "inference_geo": "global",
+        "input_tokens": 867,
+        "output_tokens": 99,
+        "output_tokens_details": {
+         "thinking_tokens": 37
+        },
+        "server_tool_use": null,
+        "service_tier": "standard",
+        "speed": "standard"
+       }
+      },
+      "redactionState": "full",
+      "byteLength": 1788
+     },
+     "usage": {
+      "inputTokens": 867,
+      "outputTokens": 99,
+      "cacheReadInputTokens": 0,
+      "cacheCreationInputTokens": 0,
+      "totalTokens": 966
+     }
+    },
+    {
+     "spanId": "span_cHeFLkLEVFMswagoeIyvUw",
+     "parentSpanId": "span_OQr6Rr3eGdPpMpLRe14d5Q",
+     "name": "claude.messages.stream",
+     "kind": "llm",
+     "startedAt": "2026-12-02T07:47:51.856Z",
+     "status": "success",
+     "inputPayload": {
+      "contentType": "json",
+      "value": {
+       "model": "claude-haiku-5-5",
+       "max_tokens": 1024,
+       "system": "You are an airline customer service agent. Use the tools to look things up; never guess. Policy: basic_economy reservations cannot be cancelled unless the airline cancelled the flight. Reservations with insurance may be cancelled for health or weather reasons. Business reservations may always be cancelled. Keep answers short. The user has already confirmed any action they ask for.",
+       "tools": [
+        {
+         "name": "get_reservation_details",
+         "description": "Look up a reservation by its 6-character id.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "reservation_id": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "reservation_id"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "get_flight_status",
+         "description": "Status of a flight on a date (YYYY-MM-DD).",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "flight_number": {
+            "type": "string"
+           },
+           "date": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "flight_number",
+           "date"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "search_direct_flights",
+         "description": "Direct flights between two airports on a date.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "origin": {
+            "type": "string"
+           },
+           "destination": {
+            "type": "string"
+           },
+           "date": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "origin",
+           "destination",
+           "date"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "cancel_reservation",
+         "description": "Cancel a reservation. Only allowed if the policy permits it.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "reservation_id": {
+            "type": "string"
+           },
+           "reason": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "reservation_id",
+           "reason"
+          ]
+         },
+         "eager_input_streaming": true
+        }
+       ],
+       "messages": [
+        {
+         "role": "user",
+         "content": "Hi, I'm Mia (mia_li_3668). Is my flight on reservation ZFA04Y on time?"
+        },
+        {
+         "role": "assistant",
+         "content": [
+          {
+           "signature": "CAQS+AUKEAgUGAI4AUIIdGhpbmtpbmcSDLwZFySX1THd/v5JPBoMgSPmTHuXQ6H9adcrIjCg0tmtgIz3KFlm7PoR1MCS5+zsyJz5PYTz0suN7MgqcYpnHKNbRVoXzot9WLyC5EUqlQWzEpR6wLP52hNpEYxInpCxZXXo0Gc/2UA67fL8mf9nblL1CR+iwnp252MoQPf9XJSOK26rDnTKAuirn6Gqr4vw2fvo5UkMghb1T80/ArGUOftgN1vG/7PRBdnWTIQQNFch5SsqDle0N0Sdg50KRxfZF0d39gM6oWKiETGrHudD2PWS8psdLC29SlY38OFjAc8iywo1hzjM5GHbqmwiH/NkpQBZTjzMSGPFrBz3hULYoAgdO0r19MistFzHntz/DSAWHaKHFqiHTRTiC260Ybg9lTL8K3MjcHqj/KNpAa77DfizrwWJMWSYxPlZf/AK019JF00xGJe/h1EFj/41+N+p2ORWALtPk74p/sfQl8d3CAMKJosBpTHB0FO3IIsFk9W/e52B6NwmTUOvWiHcHyA0nPgVm5noww/sDcmQbHSUUyUpou9+SbcNJz15d8AKOsvdVViKtPasXd5uMFGO0SMCMDQYcFl5pZfDgY2+YJ973+3wc4DrsDVVQmXBT6T0KjyBUAdS8Lwr+Lv77elAHyiOP4k9wfLJHkYSYYowwUzXwczuQ/Su5D5W9VwwtphtdR26zGYUuy1VSLWFscpchYOwpPLhN0H82JW3e9i2zs2Vloq5fgvZDl7hoaZdYhZpkopTtgZOMbJTS9I4N9GEsEs6Y7gMnA2Fn2+mYbDsTxPxmcWBpgwZvfc6/MbKefbubLutUpUrrrrgL+KOWXnulzjwYTvV0YiNFug8Z/ZEJD2DL3DqFDarDTIILBpWC3hTA5fwVg93PScbTEW61qqVesuVQBKG7+jCnlxN+KHOsqSJuSfHfPOgeHx2rRib7kjLz+o1Ovbef0SG9KZdEUqmFP6Ovon0jR9cDUgV44pok+UTcQdNEwWZGAE=",
+           "thinking": "",
+           "type": "thinking"
+          },
+          {
+           "id": "toolu_01TszoCbsWLi3uv5iC2d24UT",
+           "caller": {
+            "type": "direct"
+           },
+           "input": {
+            "reservation_id": "ZFA04Y"
+           },
+           "name": "get_reservation_details",
+           "type": "tool_use"
+          }
+         ]
+        },
+        {
+         "role": "user",
+         "content": [
+          {
+           "type": "tool_result",
+           "tool_use_id": "toolu_01TszoCbsWLi3uv5iC2d24UT",
+           "content": "{\"user_id\": \"mia_li_3668\", \"flights\": [{\"flight_number\": \"HAT170\", \"date\": \"2024-05-16\", \"origin\": \"SFO\", \"destination\": \"JFK\"}], \"cabin\": \"economy\", \"insurance\": true, \"status\": \"confirmed\"}"
+          }
+         ]
+        }
+       ]
+      },
+      "redactionState": "full",
+      "byteLength": 3240
+     },
+     "modelRef": {
+      "provider": "claude",
+      "requested": "claude-haiku-5-5",
+      "used": "claude-haiku-5-5"
+     },
+     "attributes": {
+      "provider": "claude",
+      "method": "messages.stream",
+      "workflowKey": "airline_support",
+      "workflowLabel": null,
+      "sessionId": "task-0",
+      "conversationId": null,
+      "userId": null,
+      "organizationId": null,
+      "metadata": null,
+      "stream": {
+       "timeToFirstChunkMs": 430.933,
+       "timeToFirstTokenMs": 431.991,
+       "chunks": 9,
+       "end": "completed",
+       "finishReason": "tool_use"
+      }
+     },
+     "endedAt": "2026-12-02T07:47:52.452Z",
+     "outputPayload": {
+      "contentType": "json",
+      "value": {
+       "id": "msg_011ChcXiCZ7RfdTXy739Ldw4",
+       "container": null,
+       "content": [
+        {
+         "id": "toolu_01TzUw36NdvfY4wavc4ytmvg",
+         "caller": {
+          "type": "direct"
+         },
+         "input": {
+          "flight_number": "HAT170",
+          "date": "2024-05-16"
+         },
+         "name": "get_flight_status",
+         "type": "tool_use",
+         "toolset_name": null
+        }
+       ],
+       "diagnostics": null,
+       "model": "claude-haiku-5-5",
+       "role": "assistant",
+       "stop_details": null,
+       "stop_reason": "tool_use",
+       "stop_sequence": null,
+       "type": "message",
+       "usage": {
+        "cache_creation": {
+         "ephemeral_1h_input_tokens": 0,
+         "ephemeral_5m_input_tokens": 0
+        },
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "inference_geo": "global",
+        "input_tokens": 1061,
+        "output_tokens": 82,
+        "output_tokens_details": {
+         "thinking_tokens": 0
+        },
+        "server_tool_use": null,
+        "service_tier": "standard",
+        "speed": "standard"
+       }
+      },
+      "redactionState": "full",
+      "byteLength": 728
+     },
+     "usage": {
+      "inputTokens": 1061,
+      "outputTokens": 82,
+      "cacheReadInputTokens": 0,
+      "cacheCreationInputTokens": 0,
+      "totalTokens": 1143
+     }
+    },
+    {
+     "spanId": "span_KXYfP9MonK_xiJ-2EySBdw",
+     "parentSpanId": "span_OQr6Rr3eGdPpMpLRe14d5Q",
+     "name": "claude.messages.stream",
+     "kind": "llm",
+     "startedAt": "2026-12-02T07:47:52.452Z",
+     "status": "success",
+     "inputPayload": {
+      "contentType": "json",
+      "value": {
+       "model": "claude-haiku-5-5",
+       "max_tokens": 1024,
+       "system": "You are an airline customer service agent. Use the tools to look things up; never guess. Policy: basic_economy reservations cannot be cancelled unless the airline cancelled the flight. Reservations with insurance may be cancelled for health or weather reasons. Business reservations may always be cancelled. Keep answers short. The user has already confirmed any action they ask for.",
+       "tools": [
+        {
+         "name": "get_reservation_details",
+         "description": "Look up a reservation by its 6-character id.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "reservation_id": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "reservation_id"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "get_flight_status",
+         "description": "Status of a flight on a date (YYYY-MM-DD).",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "flight_number": {
+            "type": "string"
+           },
+           "date": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "flight_number",
+           "date"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "search_direct_flights",
+         "description": "Direct flights between two airports on a date.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "origin": {
+            "type": "string"
+           },
+           "destination": {
+            "type": "string"
+           },
+           "date": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "origin",
+           "destination",
+           "date"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "cancel_reservation",
+         "description": "Cancel a reservation. Only allowed if the policy permits it.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "reservation_id": {
+            "type": "string"
+           },
+           "reason": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "reservation_id",
+           "reason"
+          ]
+         },
+         "eager_input_streaming": true
+        }
+       ],
+       "messages": [
+        {
+         "role": "user",
+         "content": "Hi, I'm Mia (mia_li_3668). Is my flight on reservation ZFA04Y on time?"
+        },
+        {
+         "role": "assistant",
+         "content": [
+          {
+           "signature": "CAQS+AUKEAgUGAI4AUIIdGhpbmtpbmcSDLwZFySX1THd/v5JPBoMgSPmTHuXQ6H9adcrIjCg0tmtgIz3KFlm7PoR1MCS5+zsyJz5PYTz0suN7MgqcYpnHKNbRVoXzot9WLyC5EUqlQWzEpR6wLP52hNpEYxInpCxZXXo0Gc/2UA67fL8mf9nblL1CR+iwnp252MoQPf9XJSOK26rDnTKAuirn6Gqr4vw2fvo5UkMghb1T80/ArGUOftgN1vG/7PRBdnWTIQQNFch5SsqDle0N0Sdg50KRxfZF0d39gM6oWKiETGrHudD2PWS8psdLC29SlY38OFjAc8iywo1hzjM5GHbqmwiH/NkpQBZTjzMSGPFrBz3hULYoAgdO0r19MistFzHntz/DSAWHaKHFqiHTRTiC260Ybg9lTL8K3MjcHqj/KNpAa77DfizrwWJMWSYxPlZf/AK019JF00xGJe/h1EFj/41+N+p2ORWALtPk74p/sfQl8d3CAMKJosBpTHB0FO3IIsFk9W/e52B6NwmTUOvWiHcHyA0nPgVm5noww/sDcmQbHSUUyUpou9+SbcNJz15d8AKOsvdVViKtPasXd5uMFGO0SMCMDQYcFl5pZfDgY2+YJ973+3wc4DrsDVVQmXBT6T0KjyBUAdS8Lwr+Lv77elAHyiOP4k9wfLJHkYSYYowwUzXwczuQ/Su5D5W9VwwtphtdR26zGYUuy1VSLWFscpchYOwpPLhN0H82JW3e9i2zs2Vloq5fgvZDl7hoaZdYhZpkopTtgZOMbJTS9I4N9GEsEs6Y7gMnA2Fn2+mYbDsTxPxmcWBpgwZvfc6/MbKefbubLutUpUrrrrgL+KOWXnulzjwYTvV0YiNFug8Z/ZEJD2DL3DqFDarDTIILBpWC3hTA5fwVg93PScbTEW61qqVesuVQBKG7+jCnlxN+KHOsqSJuSfHfPOgeHx2rRib7kjLz+o1Ovbef0SG9KZdEUqmFP6Ovon0jR9cDUgV44pok+UTcQdNEwWZGAE=",
+           "thinking": "",
+           "type": "thinking"
+          },
+          {
+           "id": "toolu_01TszoCbsWLi3uv5iC2d24UT",
+           "caller": {
+            "type": "direct"
+           },
+           "input": {
+            "reservation_id": "ZFA04Y"
+           },
+           "name": "get_reservation_details",
+           "type": "tool_use"
+          }
+         ]
+        },
+        {
+         "role": "user",
+         "content": [
+          {
+           "type": "tool_result",
+           "tool_use_id": "toolu_01TszoCbsWLi3uv5iC2d24UT",
+           "content": "{\"user_id\": \"mia_li_3668\", \"flights\": [{\"flight_number\": \"HAT170\", \"date\": \"2024-05-16\", \"origin\": \"SFO\", \"destination\": \"JFK\"}], \"cabin\": \"economy\", \"insurance\": true, \"status\": \"confirmed\"}"
+          }
+         ]
+        },
+        {
+         "role": "assistant",
+         "content": [
+          {
+           "id": "toolu_01TzUw36NdvfY4wavc4ytmvg",
+           "caller": {
+            "type": "direct"
+           },
+           "input": {
+            "flight_number": "HAT170",
+            "date": "2024-05-16"
+           },
+           "name": "get_flight_status",
+           "type": "tool_use"
+          }
+         ]
+        },
+        {
+         "role": "user",
+         "content": [
+          {
+           "type": "tool_result",
+           "tool_use_id": "toolu_01TzUw36NdvfY4wavc4ytmvg",
+           "content": "{\"status\": \"delayed\", \"delay_minutes\": 95}"
+          }
+         ]
+        }
+       ]
+      },
+      "redactionState": "full",
+      "byteLength": 3599
+     },
+     "modelRef": {
+      "provider": "claude",
+      "requested": "claude-haiku-5-5",
+      "used": "claude-haiku-5-5"
+     },
+     "attributes": {
+      "provider": "claude",
+      "method": "messages.stream",
+      "workflowKey": "airline_support",
+      "workflowLabel": null,
+      "sessionId": "task-0",
+      "conversationId": null,
+      "userId": null,
+      "organizationId": null,
+      "metadata": null,
+      "stream": {
+       "timeToFirstChunkMs": 419.844,
+       "timeToFirstTokenMs": 423.068,
+       "chunks": 15,
+       "end": "completed",
+       "finishReason": "end_turn"
+      }
+     },
+     "endedAt": "2026-12-02T07:47:53.058Z",
+     "outputPayload": {
+      "contentType": "json",
+      "value": {
+       "id": "msg_011ChcXiF98a4u77BrrxnXJh",
+       "container": null,
+       "content": [
+        {
+         "citations": null,
+         "text": "Hi Mia. Your flight HAT170 (SFO to JFK) on May 16, 2024 is delayed by 95 minutes, so it is not on time.",
+         "type": "text"
+        }
+       ],
+       "diagnostics": null,
+       "model": "claude-haiku-5-5",
+       "role": "assistant",
+       "stop_details": null,
+       "stop_reason": "end_turn",
+       "stop_sequence": null,
+       "type": "message",
+       "usage": {
+        "cache_creation": {
+         "ephemeral_1h_input_tokens": 0,
+         "ephemeral_5m_input_tokens": 0
+        },
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "inference_geo": "global",
+        "input_tokens": 1168,
+        "output_tokens": 55,
+        "output_tokens_details": {
+         "thinking_tokens": 0
+        },
+        "server_tool_use": null,
+        "service_tier": "standard",
+        "speed": "standard"
+       }
+      },
+      "redactionState": "full",
+      "byteLength": 687
+     },
+     "usage": {
+      "inputTokens": 1168,
+      "outputTokens": 55,
+      "cacheReadInputTokens": 0,
+      "cacheCreationInputTokens": 0,
+      "totalTokens": 1223
+     }
+    }
+   ]
+  },
+  {
+   "workflowKey": "airline_support",
+   "sessionId": "task-1",
+   "traceId": "trace_h84kbf0dYMHW-SYp04l3Fg",
+   "runId": "run_R_BYDOfHJUgDVDr04ciuRw",
+   "rootSpanId": "span_IfznC9bIxc-zxE7Fkk4eZA",
+   "spans": [
+    {
+     "spanId": "span_IfznC9bIxc-zxE7Fkk4eZA",
+     "name": "airline_support",
+     "kind": "workflow",
+     "startedAt": "2026-12-02T07:47:53.060Z",
+     "status": "success",
+     "attributes": {
+      "project": "default",
+      "environment": "development",
+      "metadata": null
+     },
+     "endedAt": "2026-12-02T07:47:55.475Z"
+    },
+    {
+     "spanId": "span_3Tl-z4ixFXNnRsQvXJGVEQ",
+     "parentSpanId": "span_IfznC9bIxc-zxE7Fkk4eZA",
+     "name": "claude.messages.create",
+     "kind": "llm",
+     "startedAt": "2026-12-02T07:47:53.060Z",
+     "status": "success",
+     "inputPayload": {
+      "contentType": "json",
+      "value": {
+       "model": "claude-haiku-5-5",
+       "max_tokens": 1024,
+       "system": "You are an airline customer service agent. Use the tools to look things up; never guess. Policy: basic_economy reservations cannot be cancelled unless the airline cancelled the flight. Reservations with insurance may be cancelled for health or weather reasons. Business reservations may always be cancelled. Keep answers short. The user has already confirmed any action they ask for.",
+       "tools": [
+        {
+         "name": "get_reservation_details",
+         "description": "Look up a reservation by its 6-character id.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "reservation_id": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "reservation_id"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "get_flight_status",
+         "description": "Status of a flight on a date (YYYY-MM-DD).",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "flight_number": {
+            "type": "string"
+           },
+           "date": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "flight_number",
+           "date"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "search_direct_flights",
+         "description": "Direct flights between two airports on a date.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "origin": {
+            "type": "string"
+           },
+           "destination": {
+            "type": "string"
+           },
+           "date": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "origin",
+           "destination",
+           "date"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "cancel_reservation",
+         "description": "Cancel a reservation. Only allowed if the policy permits it.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "reservation_id": {
+            "type": "string"
+           },
+           "reason": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "reservation_id",
+           "reason"
+          ]
+         },
+         "eager_input_streaming": true
+        }
+       ],
+       "messages": [
+        {
+         "role": "user",
+         "content": "This is Chen Jackson. Please cancel reservation 4WQ150, I changed my plans."
+        }
+       ],
+       "stream": true
+      },
+      "redactionState": "full",
+      "byteLength": 1665
+     },
+     "modelRef": {
+      "provider": "claude",
+      "requested": "claude-haiku-5-5",
+      "used": "claude-haiku-5-5"
+     },
+     "attributes": {
+      "provider": "claude",
+      "method": "messages.create",
+      "workflowKey": "airline_support",
+      "workflowLabel": null,
+      "sessionId": "task-1",
+      "conversationId": null,
+      "userId": null,
+      "organizationId": null,
+      "metadata": null,
+      "stream": {
+       "timeToFirstChunkMs": 387.681,
+       "timeToFirstTokenMs": 782.756,
+       "chunks": 13,
+       "end": "completed",
+       "finishReason": "tool_use"
+      }
+     },
+     "endedAt": "2026-12-02T07:47:53.937Z",
+     "outputPayload": {
+      "contentType": "json",
+      "value": {
+       "id": "msg_011ChcXiHhvCLHkSMKUH4Gk2",
+       "container": null,
+       "content": [
+        {
+         "signature": "CAQS3QYKEAgUGAI4AUIIdGhpbmtpbmcSDEThWwBPKe5jxhPKShoMXsUhVvX2BXroPXtNIjDsJVcCCscn8c1h/R4wqM4Pwb1NzVSTgBXQLkKXgA0WWsngpCm9QrC6LiTu+kZU9lYq+gVGby/cw802AwJ3fNloz6fdT7eJvRJvIYywcHKgwqKQ/9261tDDJXQf+LLh6xf3QDMrWjAiOx51bpS9/Kbqbu7wjLn6/8Zk2wgSw45sIclbjP4FG+ckKXlIAnpDMw2S7OcbwHyRWqJKdJtikCvXUlf6XyLJXfoF2JqnA1c8azdsIFitsauPH3f9Y19bLCnniHE44WMxhccXc8Y+3rnW7hpUYit4vP6faM2aEvrwzP5a4oQN+JYc0nMBmzojVMNulO+mmMXDtcd/DuPwFc68Ncgb88prHE+nG6K3i/unQCGy/kXi7M9oYPDlgPb30TvjBzfIrK1fsMVfVGKDCfFgF+0FWhUoVA7edwBVDJtuag7VbwpKf8PoZqcBxiHZpFtqkcA38FA9Ej3g/PyhzBEPuw+vaZwQrAXpnqbi0SyvLUOlexA7wC7mR2equY17vzZR3VMFe9TqMyCcRQWzDBHMU7QGDxEUBUO+DNiUaIIY164IFfmDW/Mf0uBYEN19BHj+k/PMzCm3h1vpIEXJJyi1XDf9dq53uMxgk47tXnc4Az0q5hOIVKV1t1dmjHNl5rby0gvUSBYxvGdHdqcm3uyE26Ve+hfZxC/NWthzYlqYx9tYMMzXIZoZKUesQ8roP9M2I4AF1pU5rYFZB7ibeFXKUdTS+jMcd8jklWCdQOt2qo1cfH3knF/dy9myU2qYPk+NdWEHx67Awvp7fQdWU0UV4s3nEuvl5h2Kuy0q6H0fpJ1zAgfGPqTtrv6mgTlbZaWdKXEiXq/PonbKtaJenGB24eDf57UWHzjfD7FutKGHCGMl/AVtt/Lh4R+K/Pe/x1vw9tYMu3p/QEsTKz6XsMXasvhAJDDF3Suxyhtjz3g80WaITR3rcJ3rhKPc18PtcKrpIkxJkNbTpSmoUMo35p0FChiPJz7a8aHKJEpTPQi0NZgfC5FC4uoTQpwh9XE2DlolkGEK/HkONMApL3+VYGIZG38ntFlNnDtEUsnaomyNDkhlB6A97SdZsc+KBQwYAQ==",
+         "thinking": "",
+         "type": "thinking"
+        },
+        {
+         "id": "toolu_01Gjqa5E7BQHwr4QE5obYN3U",
+         "caller": {
+          "type": "direct"
+         },
+         "input": {
+          "reservation_id": "4WQ150"
+         },
+         "name": "get_reservation_details",
+         "type": "tool_use",
+         "toolset_name": null
+        }
+       ],
+       "diagnostics": null,
+       "model": "claude-haiku-5-5",
+       "role": "assistant",
+       "stop_details": null,
+       "stop_reason": "tool_use",
+       "stop_sequence": null,
+       "type": "message",
+       "usage": {
+        "cache_creation": {
+         "ephemeral_1h_input_tokens": 0,
+         "ephemeral_5m_input_tokens": 0
+        },
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "inference_geo": "global",
+        "input_tokens": 861,
+        "output_tokens": 130,
+        "output_tokens_details": {
+         "thinking_tokens": 70
+        },
+        "server_tool_use": null,
+        "service_tier": "standard",
+        "speed": "standard"
+       }
+      },
+      "redactionState": "full",
+      "byteLength": 1925
+     },
+     "usage": {
+      "inputTokens": 861,
+      "outputTokens": 130,
+      "cacheReadInputTokens": 0,
+      "cacheCreationInputTokens": 0,
+      "totalTokens": 991
+     }
+    },
+    {
+     "spanId": "span_yHbkeJ_cSH3z5LRUHo6-iw",
+     "parentSpanId": "span_IfznC9bIxc-zxE7Fkk4eZA",
+     "name": "claude.messages.create",
+     "kind": "llm",
+     "startedAt": "2026-12-02T07:47:53.937Z",
+     "status": "success",
+     "inputPayload": {
+      "contentType": "json",
+      "value": {
+       "model": "claude-haiku-5-5",
+       "max_tokens": 1024,
+       "system": "You are an airline customer service agent. Use the tools to look things up; never guess. Policy: basic_economy reservations cannot be cancelled unless the airline cancelled the flight. Reservations with insurance may be cancelled for health or weather reasons. Business reservations may always be cancelled. Keep answers short. The user has already confirmed any action they ask for.",
+       "tools": [
+        {
+         "name": "get_reservation_details",
+         "description": "Look up a reservation by its 6-character id.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "reservation_id": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "reservation_id"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "get_flight_status",
+         "description": "Status of a flight on a date (YYYY-MM-DD).",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "flight_number": {
+            "type": "string"
+           },
+           "date": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "flight_number",
+           "date"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "search_direct_flights",
+         "description": "Direct flights between two airports on a date.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "origin": {
+            "type": "string"
+           },
+           "destination": {
+            "type": "string"
+           },
+           "date": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "origin",
+           "destination",
+           "date"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "cancel_reservation",
+         "description": "Cancel a reservation. Only allowed if the policy permits it.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "reservation_id": {
+            "type": "string"
+           },
+           "reason": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "reservation_id",
+           "reason"
+          ]
+         },
+         "eager_input_streaming": true
+        }
+       ],
+       "messages": [
+        {
+         "role": "user",
+         "content": "This is Chen Jackson. Please cancel reservation 4WQ150, I changed my plans."
+        },
+        {
+         "role": "assistant",
+         "content": [
+          {
+           "signature": "CAQS3QYKEAgUGAI4AUIIdGhpbmtpbmcSDEThWwBPKe5jxhPKShoMXsUhVvX2BXroPXtNIjDsJVcCCscn8c1h/R4wqM4Pwb1NzVSTgBXQLkKXgA0WWsngpCm9QrC6LiTu+kZU9lYq+gVGby/cw802AwJ3fNloz6fdT7eJvRJvIYywcHKgwqKQ/9261tDDJXQf+LLh6xf3QDMrWjAiOx51bpS9/Kbqbu7wjLn6/8Zk2wgSw45sIclbjP4FG+ckKXlIAnpDMw2S7OcbwHyRWqJKdJtikCvXUlf6XyLJXfoF2JqnA1c8azdsIFitsauPH3f9Y19bLCnniHE44WMxhccXc8Y+3rnW7hpUYit4vP6faM2aEvrwzP5a4oQN+JYc0nMBmzojVMNulO+mmMXDtcd/DuPwFc68Ncgb88prHE+nG6K3i/unQCGy/kXi7M9oYPDlgPb30TvjBzfIrK1fsMVfVGKDCfFgF+0FWhUoVA7edwBVDJtuag7VbwpKf8PoZqcBxiHZpFtqkcA38FA9Ej3g/PyhzBEPuw+vaZwQrAXpnqbi0SyvLUOlexA7wC7mR2equY17vzZR3VMFe9TqMyCcRQWzDBHMU7QGDxEUBUO+DNiUaIIY164IFfmDW/Mf0uBYEN19BHj+k/PMzCm3h1vpIEXJJyi1XDf9dq53uMxgk47tXnc4Az0q5hOIVKV1t1dmjHNl5rby0gvUSBYxvGdHdqcm3uyE26Ve+hfZxC/NWthzYlqYx9tYMMzXIZoZKUesQ8roP9M2I4AF1pU5rYFZB7ibeFXKUdTS+jMcd8jklWCdQOt2qo1cfH3knF/dy9myU2qYPk+NdWEHx67Awvp7fQdWU0UV4s3nEuvl5h2Kuy0q6H0fpJ1zAgfGPqTtrv6mgTlbZaWdKXEiXq/PonbKtaJenGB24eDf57UWHzjfD7FutKGHCGMl/AVtt/Lh4R+K/Pe/x1vw9tYMu3p/QEsTKz6XsMXasvhAJDDF3Suxyhtjz3g80WaITR3rcJ3rhKPc18PtcKrpIkxJkNbTpSmoUMo35p0FChiPJz7a8aHKJEpTPQi0NZgfC5FC4uoTQpwh9XE2DlolkGEK/HkONMApL3+VYGIZG38ntFlNnDtEUsnaomyNDkhlB6A97SdZsc+KBQwYAQ==",
+           "thinking": "",
+           "type": "thinking"
+          },
+          {
+           "id": "toolu_01Gjqa5E7BQHwr4QE5obYN3U",
+           "caller": {
+            "type": "direct"
+           },
+           "input": {
+            "reservation_id": "4WQ150"
+           },
+           "name": "get_reservation_details",
+           "type": "tool_use"
+          }
+         ]
+        },
+        {
+         "role": "user",
+         "content": [
+          {
+           "type": "tool_result",
+           "tool_use_id": "toolu_01Gjqa5E7BQHwr4QE5obYN3U",
+           "content": "{\"user_id\": \"chen_jackson_3290\", \"flights\": [{\"flight_number\": \"HAT223\", \"date\": \"2024-05-20\", \"origin\": \"DFW\", \"destination\": \"LAX\"}], \"cabin\": \"basic_economy\", \"insurance\": false, \"status\": \"confirmed\"}"
+          }
+         ]
+        }
+       ],
+       "stream": true
+      },
+      "redactionState": "full",
+      "byteLength": 3408
+     },
+     "modelRef": {
+      "provider": "claude",
+      "requested": "claude-haiku-5-5",
+      "used": "claude-haiku-5-5"
+     },
+     "attributes": {
+      "provider": "claude",
+      "method": "messages.create",
+      "workflowKey": "airline_support",
+      "workflowLabel": null,
+      "sessionId": "task-1",
+      "conversationId": null,
+      "userId": null,
+      "organizationId": null,
+      "metadata": null,
+      "stream": {
+       "timeToFirstChunkMs": 527.516,
+       "timeToFirstTokenMs": 1100.058,
+       "chunks": 29,
+       "end": "completed",
+       "finishReason": "end_turn"
+      }
+     },
+     "endedAt": "2026-12-02T07:47:55.474Z",
+     "outputPayload": {
+      "contentType": "json",
+      "value": {
+       "id": "msg_011ChcXiMYcD7ufJVafTRKsZ",
+       "container": null,
+       "content": [
+        {
+         "signature": "CAQSjQgKEAgUGAI4AUIIdGhpbmtpbmcSDK8L23hdsJfYWORNWRoMCODBKwQKK3PxScxgIjBzWAJGxt9sYIj+yPFxn6liBB5s+mQUDnMCZV90YOKAPHc2K6pk0lYM9N38ONH3kagqqgfhHWD7xR/AXFI1IFgiDC/bhjxNnJMVzlW99FDbEoHEXslzd3b3iUN68l51NbOq9yQzNBO2cKiUfTndIE6iKgKqt3+yRZYKUtfCEHZT3lwhiH/stV3VtN7sj6BhiSXAmOLhv1Q7nW/7XvJFM5iI4FbnRQzePcSZhyBdWwM5lqw9FmAuQQvO2I1yVTtx8QnsLGfaFwvUuu2RI3yKm0qWT/HqmL85YFWawtEwxbQ+moXum+bD0bS/fnOuF1e3yXaKpIS7D2WtIwgePjXNpe6++LrHKNLGRHVLwgUSVSU9ZaZR2guk3DxFQwcN2PK2VX5u1o2Y6cjWrzDDPXyQwG8FfJPVWuECdsZ90z2a7iLEqS4TL81yvWAWpwfJNuA7sJXFav2jFEIktWK6F0jDk/nCjG1udxg9uovAcNJqQWP8pxaeKk5JKcvVcrRb7nEfB83eCl/MvXg6M6G7aw6z3XMGy8C/mILO6ZMuVQ7Kk4krUlTJqjtWb1b4k0ZBCNH/7IM5w5BmdG0Tc3j/Tcc759xUewilEqgr8qSeDLwP8bLQdheARuLf6t1U7IirzROUSF/mAAt2j2II9lMcymbyJbuRSmr5mnQzyOwJDmH9KSCjBD9JNZqhy3GJuOVlT+mvwTpVc4zehoeLPK+uE2WV9inmlkrpsOn2P8rOdZdYBDjxySeCTfnKT+PkWWwsjHTWS5vjgK8uEs3p/nAqcic9WCSXrlHOch38vbsgOmhQyAk09tL9Xaa4yIlTAr6GEV0QQ0OH0CtgaOxx5OpPd6n0iGcSxMmYl+9zOJu0ATCi0s9/ozXrZrb36imjr1pzljCIw0/b/DmmGR/d4aMkSf6UZkc36q06b7eefxPJOGq+bBK2OTD2XJDB7u+5arA+eNzbfIPMk6MbSt+VeGsx6LP6ixGc1+PE/ojmGQy/AoRykp52l2kshcnAUsSjoYASv8pYsCa7oCrODWjh6Ie+cPVjAjBBy9HXucYnCF2TPBRUmZG8ZeiusGPejdjxOSgUHr7WYBIyJ2mPuSH1Q2wyxfRlCLObnxQ/8S8LGKTqFRkrG5zdkwUkoiDiB9S6zcf/eAeRWINgqnlgthWNqSomfAQpDIjGl6odAZgY+E93VJMwLSjYQLYWQGympVOcMDbAbaKs27kuc4YeCOSchUHWfj1xWwGW5HD8vPyh9+LBfmb4clQn726U9VTEYq16qpft6yBlWW98bz5oB54mhFwkil2wUBvsb/X8OZzVqgHPj//71RgB",
+         "thinking": "",
+         "type": "thinking"
+        },
+        {
+         "citations": null,
+         "text": "I'm sorry, Chen, but I can't cancel reservation 4WQ150. It's a basic economy booking without insurance, and those can only be cancelled if the airline cancels the flight. Your flight, HAT223 from DFW to LAX on May 20, 2024, is still confirmed.",
+         "type": "text"
+        }
+       ],
+       "diagnostics": null,
+       "model": "claude-haiku-5-5",
+       "role": "assistant",
+       "stop_details": null,
+       "stop_reason": "end_turn",
+       "stop_sequence": null,
+       "type": "message",
+       "usage": {
+        "cache_creation": {
+         "ephemeral_1h_input_tokens": 0,
+         "ephemeral_5m_input_tokens": 0
+        },
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "inference_geo": "global",
+        "input_tokens": 1091,
+        "output_tokens": 211,
+        "output_tokens_details": {
+         "thinking_tokens": 113
+        },
+        "server_tool_use": null,
+        "service_tier": "standard",
+        "speed": "standard"
+       }
+      },
+      "redactionState": "full",
+      "byteLength": 2271
+     },
+     "usage": {
+      "inputTokens": 1091,
+      "outputTokens": 211,
+      "cacheReadInputTokens": 0,
+      "cacheCreationInputTokens": 0,
+      "totalTokens": 1302
+     }
+    }
+   ]
+  },
+  {
+   "workflowKey": "airline_support",
+   "sessionId": "task-2",
+   "traceId": "trace_ofkTw4JnVGrgBbzVvDTTNA",
+   "runId": "run_Acj7QKgjFOfoJE4IxaxOjQ",
+   "rootSpanId": "span_ae66Naik3AudjAtVCS4p_g",
+   "spans": [
+    {
+     "spanId": "span_ae66Naik3AudjAtVCS4p_g",
+     "name": "airline_support",
+     "kind": "workflow",
+     "startedAt": "2026-12-02T07:47:55.475Z",
+     "status": "success",
+     "attributes": {
+      "project": "default",
+      "environment": "development",
+      "metadata": null
+     },
+     "endedAt": "2026-12-02T07:48:02.029Z"
+    },
+    {
+     "spanId": "span_0lJhodinIi2oq3sIm3Di5Q",
+     "parentSpanId": "span_ae66Naik3AudjAtVCS4p_g",
+     "name": "claude.messages.stream",
+     "kind": "llm",
+     "startedAt": "2026-12-02T07:47:55.475Z",
+     "status": "success",
+     "inputPayload": {
+      "contentType": "json",
+      "value": {
+       "model": "claude-haiku-5-5",
+       "max_tokens": 1024,
+       "system": "You are an airline customer service agent. Use the tools to look things up; never guess. Policy: basic_economy reservations cannot be cancelled unless the airline cancelled the flight. Reservations with insurance may be cancelled for health or weather reasons. Business reservations may always be cancelled. Keep answers short. The user has already confirmed any action they ask for.",
+       "tools": [
+        {
+         "name": "get_reservation_details",
+         "description": "Look up a reservation by its 6-character id.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "reservation_id": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "reservation_id"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "get_flight_status",
+         "description": "Status of a flight on a date (YYYY-MM-DD).",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "flight_number": {
+            "type": "string"
+           },
+           "date": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "flight_number",
+           "date"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "search_direct_flights",
+         "description": "Direct flights between two airports on a date.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "origin": {
+            "type": "string"
+           },
+           "destination": {
+            "type": "string"
+           },
+           "date": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "origin",
+           "destination",
+           "date"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "cancel_reservation",
+         "description": "Cancel a reservation. Only allowed if the policy permits it.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "reservation_id": {
+            "type": "string"
+           },
+           "reason": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "reservation_id",
+           "reason"
+          ]
+         },
+         "eager_input_streaming": true
+        }
+       ],
+       "messages": [
+        {
+         "role": "user",
+         "content": "Noah Kim here, reservation M20IZO. My flight got cancelled - what are my options for the same day? Then cancel my reservation."
+        }
+       ]
+      },
+      "redactionState": "full",
+      "byteLength": 1702
+     },
+     "modelRef": {
+      "provider": "claude",
+      "requested": "claude-haiku-5-5",
+      "used": "claude-haiku-5-5"
+     },
+     "attributes": {
+      "provider": "claude",
+      "method": "messages.stream",
+      "workflowKey": "airline_support",
+      "workflowLabel": null,
+      "sessionId": "task-2",
+      "conversationId": null,
+      "userId": null,
+      "organizationId": null,
+      "metadata": null,
+      "stream": {
+       "timeToFirstChunkMs": 1115.372,
+       "timeToFirstTokenMs": 1634.143,
+       "chunks": 13,
+       "end": "completed",
+       "finishReason": "tool_use"
+      }
+     },
+     "endedAt": "2026-12-02T07:47:57.112Z",
+     "outputPayload": {
+      "contentType": "json",
+      "value": {
+       "id": "msg_011ChcXiUHApV7qZx39C6aW4",
+       "container": null,
+       "content": [
+        {
+         "signature": "CAQS7wUKEAgUGAI4AUIIdGhpbmtpbmcSDEIn0RsSScuhMTNY2xoM5TZJjTKjRXtTaO7FIjAEM2RBbIEz2nzOlJLZnO/eQDPFvDQjtWO3md343ue4tVUFN1k7vIvscKf2SVW2wLUqjAUz/dYaEbMls/FMVTTX2krS2QMguHqewNQT1D+lX8F6e1J0KEe+LUHhnnh8RTCiHUMB2rARNMzW1FqYdNIdtHQsSwC728J9IqsfXCOjgsVmG4WimyG0GOBp+RBpR7Vb7Yh6tMOfGsuPDjjg0mBJX/pQM0uWON8stE85He1nnyXK3WSTDIPENSwGv1lrr9lI7Bjdm2tirHPDKHxy3EIX657Ul7P0ceM4jqXcUtSZA9za5ILwd82furCoENQ9p35cReNIEin7id/GcmWtrcXtpIoProapXikiXyTZWP2eq+phwG+IO8T2+aJkdwIFnk0qlpegq2kZvRwj/bX76xQ8B6O5YmUSoRkFQGWJVj5z9nTaLUtBWc6443xIYK1uQLLYiUXdfZTbW8n+EzmG5JJlSP4gX7hyQhrR8I8gY9ylzSHtWW0qkzRg+UefokdEiJK0GQBEXQJgDUy5DR1OCgbS+4jm4UisKpqCWuWw2Mm6TKeMEzLHCa98z+awN/OTjbxrgO2SxA9F15pEmTlS8ba0tZkqU7BjKhFUxpDBQ6J0pGaYhMlSKGR2OSYURzX7wFU3OybSYzDKXNuc9HYTTefoSiRozTwpAjzaCbfOnK1cGHt33Abmjq7u5PgXbCmn8IU/jk6TY2wQHpbn78L+Z0//BLfG/27pTrVB4rD/olq86qEz69FH5LAywVbIwevFNM3YUR7l7xr5HvOIur1OwQowY/a/X5+aREiF4u85u+QQlEgJW3RPMOirE/qbs8AlJ/OP1DhUac/qr6AnQRj1XIQD4j2Ggj4Hcj8VqG+ylUmHM7yrybjim0XdhKPSFEjsFMu8BRq9oqK8ZoME+6yJ5Hc6G9vPzuSupL2ifEMqgJ6tGAE=",
+         "thinking": "",
+         "type": "thinking"
+        },
+        {
+         "id": "toolu_01Jc61LwFcefF9jiuQQ26GSX",
+         "caller": {
+          "type": "direct"
+         },
+         "input": {
+          "reservation_id": "M20IZO"
+         },
+         "name": "get_reservation_details",
+         "type": "tool_use",
+         "toolset_name": null
+        }
+       ],
+       "diagnostics": null,
+       "model": "claude-haiku-5-5",
+       "role": "assistant",
+       "stop_details": null,
+       "stop_reason": "tool_use",
+       "stop_sequence": null,
+       "type": "message",
+       "usage": {
+        "cache_creation": {
+         "ephemeral_1h_input_tokens": 0,
+         "ephemeral_5m_input_tokens": 0
+        },
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "inference_geo": "global",
+        "input_tokens": 874,
+        "output_tokens": 99,
+        "output_tokens_details": {
+         "thinking_tokens": 39
+        },
+        "server_tool_use": null,
+        "service_tier": "standard",
+        "speed": "standard"
+       }
+      },
+      "redactionState": "full",
+      "byteLength": 1776
+     },
+     "usage": {
+      "inputTokens": 874,
+      "outputTokens": 99,
+      "cacheReadInputTokens": 0,
+      "cacheCreationInputTokens": 0,
+      "totalTokens": 973
+     }
+    },
+    {
+     "spanId": "span_kqARv0NP5MPQ8FhmrdfsHw",
+     "parentSpanId": "span_ae66Naik3AudjAtVCS4p_g",
+     "name": "claude.messages.stream",
+     "kind": "llm",
+     "startedAt": "2026-12-02T07:47:57.113Z",
+     "status": "success",
+     "inputPayload": {
+      "contentType": "json",
+      "value": {
+       "model": "claude-haiku-5-5",
+       "max_tokens": 1024,
+       "system": "You are an airline customer service agent. Use the tools to look things up; never guess. Policy: basic_economy reservations cannot be cancelled unless the airline cancelled the flight. Reservations with insurance may be cancelled for health or weather reasons. Business reservations may always be cancelled. Keep answers short. The user has already confirmed any action they ask for.",
+       "tools": [
+        {
+         "name": "get_reservation_details",
+         "description": "Look up a reservation by its 6-character id.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "reservation_id": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "reservation_id"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "get_flight_status",
+         "description": "Status of a flight on a date (YYYY-MM-DD).",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "flight_number": {
+            "type": "string"
+           },
+           "date": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "flight_number",
+           "date"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "search_direct_flights",
+         "description": "Direct flights between two airports on a date.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "origin": {
+            "type": "string"
+           },
+           "destination": {
+            "type": "string"
+           },
+           "date": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "origin",
+           "destination",
+           "date"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "cancel_reservation",
+         "description": "Cancel a reservation. Only allowed if the policy permits it.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "reservation_id": {
+            "type": "string"
+           },
+           "reason": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "reservation_id",
+           "reason"
+          ]
+         },
+         "eager_input_streaming": true
+        }
+       ],
+       "messages": [
+        {
+         "role": "user",
+         "content": "Noah Kim here, reservation M20IZO. My flight got cancelled - what are my options for the same day? Then cancel my reservation."
+        },
+        {
+         "role": "assistant",
+         "content": [
+          {
+           "signature": "CAQS7wUKEAgUGAI4AUIIdGhpbmtpbmcSDEIn0RsSScuhMTNY2xoM5TZJjTKjRXtTaO7FIjAEM2RBbIEz2nzOlJLZnO/eQDPFvDQjtWO3md343ue4tVUFN1k7vIvscKf2SVW2wLUqjAUz/dYaEbMls/FMVTTX2krS2QMguHqewNQT1D+lX8F6e1J0KEe+LUHhnnh8RTCiHUMB2rARNMzW1FqYdNIdtHQsSwC728J9IqsfXCOjgsVmG4WimyG0GOBp+RBpR7Vb7Yh6tMOfGsuPDjjg0mBJX/pQM0uWON8stE85He1nnyXK3WSTDIPENSwGv1lrr9lI7Bjdm2tirHPDKHxy3EIX657Ul7P0ceM4jqXcUtSZA9za5ILwd82furCoENQ9p35cReNIEin7id/GcmWtrcXtpIoProapXikiXyTZWP2eq+phwG+IO8T2+aJkdwIFnk0qlpegq2kZvRwj/bX76xQ8B6O5YmUSoRkFQGWJVj5z9nTaLUtBWc6443xIYK1uQLLYiUXdfZTbW8n+EzmG5JJlSP4gX7hyQhrR8I8gY9ylzSHtWW0qkzRg+UefokdEiJK0GQBEXQJgDUy5DR1OCgbS+4jm4UisKpqCWuWw2Mm6TKeMEzLHCa98z+awN/OTjbxrgO2SxA9F15pEmTlS8ba0tZkqU7BjKhFUxpDBQ6J0pGaYhMlSKGR2OSYURzX7wFU3OybSYzDKXNuc9HYTTefoSiRozTwpAjzaCbfOnK1cGHt33Abmjq7u5PgXbCmn8IU/jk6TY2wQHpbn78L+Z0//BLfG/27pTrVB4rD/olq86qEz69FH5LAywVbIwevFNM3YUR7l7xr5HvOIur1OwQowY/a/X5+aREiF4u85u+QQlEgJW3RPMOirE/qbs8AlJ/OP1DhUac/qr6AnQRj1XIQD4j2Ggj4Hcj8VqG+ylUmHM7yrybjim0XdhKPSFEjsFMu8BRq9oqK8ZoME+6yJ5Hc6G9vPzuSupL2ifEMqgJ6tGAE=",
+           "thinking": "",
+           "type": "thinking"
+          },
+          {
+           "id": "toolu_01Jc61LwFcefF9jiuQQ26GSX",
+           "caller": {
+            "type": "direct"
+           },
+           "input": {
+            "reservation_id": "M20IZO"
+           },
+           "name": "get_reservation_details",
+           "type": "tool_use"
+          }
+         ]
+        },
+        {
+         "role": "user",
+         "content": [
+          {
+           "type": "tool_result",
+           "tool_use_id": "toolu_01Jc61LwFcefF9jiuQQ26GSX",
+           "content": "{\"user_id\": \"noah_kim_1207\", \"flights\": [{\"flight_number\": \"HAT087\", \"date\": \"2024-05-18\", \"origin\": \"ORD\", \"destination\": \"SEA\"}], \"cabin\": \"business\", \"insurance\": false, \"status\": \"confirmed\"}"
+          }
+         ]
+        }
+       ]
+      },
+      "redactionState": "full",
+      "byteLength": 3288
+     },
+     "modelRef": {
+      "provider": "claude",
+      "requested": "claude-haiku-5-5",
+      "used": "claude-haiku-5-5"
+     },
+     "attributes": {
+      "provider": "claude",
+      "method": "messages.stream",
+      "workflowKey": "airline_support",
+      "workflowLabel": null,
+      "sessionId": "task-2",
+      "conversationId": null,
+      "userId": null,
+      "organizationId": null,
+      "metadata": null,
+      "stream": {
+       "timeToFirstChunkMs": 971.218,
+       "timeToFirstTokenMs": 1721.273,
+       "chunks": 23,
+       "end": "completed",
+       "finishReason": "tool_use"
+      }
+     },
+     "endedAt": "2026-12-02T07:47:59.272Z",
+     "outputPayload": {
+      "contentType": "json",
+      "value": {
+       "id": "msg_011ChcXib5hGZGnbcg7BLsEh",
+       "container": null,
+       "content": [
+        {
+         "signature": "CAQSyAkKEAgUGAI4AUIIdGhpbmtpbmcSDHlzEt0SQ6mp1ix2YRoMzll+pUHQ0Kn073jOIjBs/R9kghnN1d6xm5HxmZ1P1AgJr8Vs7mj9hNLPYm6oQzcBhYErySmDvIeAT77zPJ0q5QhZ+Qyp0sIXTqRi2JaiBbDzfMAaUtWUc6Gq04TRigertWLWCSCx1a1d3IuSXOgz0NEbLbqD0rnNAGjFQtmlupKn5QZ6tHDSpmEwKOCT38iU2JygIm6ntZKl7pPdb/oeJ94gfZAy6XlmDvf/vkb+wCVGYjPal4nhMU63FYrptyBmoFHqIP5DRa5hYnUH0+CEGE0sHyx8r+Zwv0jK4qt7SKkszNUt1Mc6lJG/BUcoLlDB0kom13220Cagt/lFq89nQN64AKqGoXqt7rR/O5Q9VSaIEF0xs6ErH0EnU0Qv//bVGwwpOiiosshY6pDdbfEw4PGc5r8Yoan4cM2IBhJqicCUZrlbVcsTxK4ZIYoIG+EsKLzFNA4Z56M5UVsvRHkC3J/IrpmdQPYsh7+OucRI2wOZ8zFYAAp0J7dm2WmPS/dS1JgjOaqQO6nKPqVqwe1lfH8mEdGmlUK66xTnTu1TfoTadEr9FRtRzYqCxBFC0tmpMLaKrAf93eBJaRuYn7hS6yDzthllVAFP2K6+OAL2MeQTUFr7r04ERYLce/oJAN9CnN6w6d8WnToaGyAEOsT0iT3bhiRXf0y5m5L0lrka59W3S/3lVnP4ueOz36Qgp13yvAw91cceGgtKDYHp1LT8s6GBkCvaDdEBfR7BytqtCReF4hKUvzN/hnrLa6jphCyQTYwALpEnsGQwg6/lbCHgrtAwkVj5lqhX402g1qgG4HV2qEX6rkca4sL1me338Peuqro+v1Rju5AxMHS5XmZbhkj20RCIddsU4Jqo7UAE4/fVAaoeCEl6JSwrFd9/hBF4UWGIskIHZ1Kv0MNCHU0OL1f5LUHdPiXyUtSubfkzHX/E9r5KWThZWZWOUvfussb3haRy5SEEY7m5ZljvssC0rwmHGLtwi5RExTohfthdGkkgfPPE485lDfp9lSyzSfzc/XNs+negtGMd3FdY7fYfEfXV1TcgacxfB5Uyp39F9lyV/NxEyCfIMopEFhSQn54E1yHAhmAIVRUVTZOpB+nUbdAVxK4weuxVksoFK9q4BYhyTHd4dX+a56Gp/qnZRr0MzRq4t00gJKh1lFmdXbcpK36Io8Vdmwht1WzGjxO1hknnbC5gdOJYNcOavaDpLP+lHAMMedYXAuRLkP3wFN4P4wwXPj35Elryh+CQRVryn0uWQHt286tdRBbyBqEcYnB5k7xczUlA+xdrKJX1PgfBhOI/U1EIv9trPKahaHg8Kr4f9z8v1Jn6BFzHwjrkTPDuyHDu8wTRbUVj5fJ5OEVhIYQiPI/pm698Ox8e5vmVAqO4Wj+KA/R77lzlZuYPHrlBHs+dNbNIZynDyIQiyuMxH91H2By21qc24hkKAFkCoe5Cru4GPE9Eka+uFCZ3Kvsr22+GnWE30CbXnsveDO732Nepmt6/ovwM92gbbxAmEg7lXMNxKAu/pTKo8FsvCReeZNEf1pWfi1MBIO6LSavlIrA0HMjcDIV60Ztecl9oflIMhBugRYQYAQ==",
+         "thinking": "",
+         "type": "thinking"
+        },
+        {
+         "id": "toolu_013WXrufn6WmiXHAimkvcDsn",
+         "caller": {
+          "type": "direct"
+         },
+         "input": {
+          "flight_number": "HAT087",
+          "date": "2024-05-18"
+         },
+         "name": "get_flight_status",
+         "type": "tool_use",
+         "toolset_name": null
+        },
+        {
+         "id": "toolu_01FnSFgFYXdr3FkbNytjKFC4",
+         "caller": {
+          "type": "direct"
+         },
+         "input": {
+          "origin": "ORD",
+          "destination": "SEA",
+          "date": "2024-05-18"
+         },
+         "name": "search_direct_flights",
+         "type": "tool_use",
+         "toolset_name": null
+        }
+       ],
+       "diagnostics": null,
+       "model": "claude-haiku-5-5",
+       "role": "assistant",
+       "stop_details": null,
+       "stop_reason": "tool_use",
+       "stop_sequence": null,
+       "type": "message",
+       "usage": {
+        "cache_creation": {
+         "ephemeral_1h_input_tokens": 0,
+         "ephemeral_5m_input_tokens": 0
+        },
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "inference_geo": "global",
+        "input_tokens": 1068,
+        "output_tokens": 345,
+        "output_tokens_details": {
+         "thinking_tokens": 161
+        },
+        "server_tool_use": null,
+        "service_tier": "standard",
+        "speed": "standard"
+       }
+      },
+      "redactionState": "full",
+      "byteLength": 2625
+     },
+     "usage": {
+      "inputTokens": 1068,
+      "outputTokens": 345,
+      "cacheReadInputTokens": 0,
+      "cacheCreationInputTokens": 0,
+      "totalTokens": 1413
+     }
+    },
+    {
+     "spanId": "span_A0JJ-i5dyjB_-a34p0Rc1A",
+     "parentSpanId": "span_ae66Naik3AudjAtVCS4p_g",
+     "name": "claude.messages.stream",
+     "kind": "llm",
+     "startedAt": "2026-12-02T07:47:59.273Z",
+     "status": "success",
+     "inputPayload": {
+      "contentType": "json",
+      "value": {
+       "model": "claude-haiku-5-5",
+       "max_tokens": 1024,
+       "system": "You are an airline customer service agent. Use the tools to look things up; never guess. Policy: basic_economy reservations cannot be cancelled unless the airline cancelled the flight. Reservations with insurance may be cancelled for health or weather reasons. Business reservations may always be cancelled. Keep answers short. The user has already confirmed any action they ask for.",
+       "tools": [
+        {
+         "name": "get_reservation_details",
+         "description": "Look up a reservation by its 6-character id.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "reservation_id": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "reservation_id"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "get_flight_status",
+         "description": "Status of a flight on a date (YYYY-MM-DD).",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "flight_number": {
+            "type": "string"
+           },
+           "date": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "flight_number",
+           "date"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "search_direct_flights",
+         "description": "Direct flights between two airports on a date.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "origin": {
+            "type": "string"
+           },
+           "destination": {
+            "type": "string"
+           },
+           "date": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "origin",
+           "destination",
+           "date"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "cancel_reservation",
+         "description": "Cancel a reservation. Only allowed if the policy permits it.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "reservation_id": {
+            "type": "string"
+           },
+           "reason": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "reservation_id",
+           "reason"
+          ]
+         },
+         "eager_input_streaming": true
+        }
+       ],
+       "messages": [
+        {
+         "role": "user",
+         "content": "Noah Kim here, reservation M20IZO. My flight got cancelled - what are my options for the same day? Then cancel my reservation."
+        },
+        {
+         "role": "assistant",
+         "content": [
+          {
+           "signature": "CAQS7wUKEAgUGAI4AUIIdGhpbmtpbmcSDEIn0RsSScuhMTNY2xoM5TZJjTKjRXtTaO7FIjAEM2RBbIEz2nzOlJLZnO/eQDPFvDQjtWO3md343ue4tVUFN1k7vIvscKf2SVW2wLUqjAUz/dYaEbMls/FMVTTX2krS2QMguHqewNQT1D+lX8F6e1J0KEe+LUHhnnh8RTCiHUMB2rARNMzW1FqYdNIdtHQsSwC728J9IqsfXCOjgsVmG4WimyG0GOBp+RBpR7Vb7Yh6tMOfGsuPDjjg0mBJX/pQM0uWON8stE85He1nnyXK3WSTDIPENSwGv1lrr9lI7Bjdm2tirHPDKHxy3EIX657Ul7P0ceM4jqXcUtSZA9za5ILwd82furCoENQ9p35cReNIEin7id/GcmWtrcXtpIoProapXikiXyTZWP2eq+phwG+IO8T2+aJkdwIFnk0qlpegq2kZvRwj/bX76xQ8B6O5YmUSoRkFQGWJVj5z9nTaLUtBWc6443xIYK1uQLLYiUXdfZTbW8n+EzmG5JJlSP4gX7hyQhrR8I8gY9ylzSHtWW0qkzRg+UefokdEiJK0GQBEXQJgDUy5DR1OCgbS+4jm4UisKpqCWuWw2Mm6TKeMEzLHCa98z+awN/OTjbxrgO2SxA9F15pEmTlS8ba0tZkqU7BjKhFUxpDBQ6J0pGaYhMlSKGR2OSYURzX7wFU3OybSYzDKXNuc9HYTTefoSiRozTwpAjzaCbfOnK1cGHt33Abmjq7u5PgXbCmn8IU/jk6TY2wQHpbn78L+Z0//BLfG/27pTrVB4rD/olq86qEz69FH5LAywVbIwevFNM3YUR7l7xr5HvOIur1OwQowY/a/X5+aREiF4u85u+QQlEgJW3RPMOirE/qbs8AlJ/OP1DhUac/qr6AnQRj1XIQD4j2Ggj4Hcj8VqG+ylUmHM7yrybjim0XdhKPSFEjsFMu8BRq9oqK8ZoME+6yJ5Hc6G9vPzuSupL2ifEMqgJ6tGAE=",
+           "thinking": "",
+           "type": "thinking"
+          },
+          {
+           "id": "toolu_01Jc61LwFcefF9jiuQQ26GSX",
+           "caller": {
+            "type": "direct"
+           },
+           "input": {
+            "reservation_id": "M20IZO"
+           },
+           "name": "get_reservation_details",
+           "type": "tool_use"
+          }
+         ]
+        },
+        {
+         "role": "user",
+         "content": [
+          {
+           "type": "tool_result",
+           "tool_use_id": "toolu_01Jc61LwFcefF9jiuQQ26GSX",
+           "content": "{\"user_id\": \"noah_kim_1207\", \"flights\": [{\"flight_number\": \"HAT087\", \"date\": \"2024-05-18\", \"origin\": \"ORD\", \"destination\": \"SEA\"}], \"cabin\": \"business\", \"insurance\": false, \"status\": \"confirmed\"}"
+          }
+         ]
+        },
+        {
+         "role": "assistant",
+         "content": [
+          {
+           "signature": "CAQSyAkKEAgUGAI4AUIIdGhpbmtpbmcSDHlzEt0SQ6mp1ix2YRoMzll+pUHQ0Kn073jOIjBs/R9kghnN1d6xm5HxmZ1P1AgJr8Vs7mj9hNLPYm6oQzcBhYErySmDvIeAT77zPJ0q5QhZ+Qyp0sIXTqRi2JaiBbDzfMAaUtWUc6Gq04TRigertWLWCSCx1a1d3IuSXOgz0NEbLbqD0rnNAGjFQtmlupKn5QZ6tHDSpmEwKOCT38iU2JygIm6ntZKl7pPdb/oeJ94gfZAy6XlmDvf/vkb+wCVGYjPal4nhMU63FYrptyBmoFHqIP5DRa5hYnUH0+CEGE0sHyx8r+Zwv0jK4qt7SKkszNUt1Mc6lJG/BUcoLlDB0kom13220Cagt/lFq89nQN64AKqGoXqt7rR/O5Q9VSaIEF0xs6ErH0EnU0Qv//bVGwwpOiiosshY6pDdbfEw4PGc5r8Yoan4cM2IBhJqicCUZrlbVcsTxK4ZIYoIG+EsKLzFNA4Z56M5UVsvRHkC3J/IrpmdQPYsh7+OucRI2wOZ8zFYAAp0J7dm2WmPS/dS1JgjOaqQO6nKPqVqwe1lfH8mEdGmlUK66xTnTu1TfoTadEr9FRtRzYqCxBFC0tmpMLaKrAf93eBJaRuYn7hS6yDzthllVAFP2K6+OAL2MeQTUFr7r04ERYLce/oJAN9CnN6w6d8WnToaGyAEOsT0iT3bhiRXf0y5m5L0lrka59W3S/3lVnP4ueOz36Qgp13yvAw91cceGgtKDYHp1LT8s6GBkCvaDdEBfR7BytqtCReF4hKUvzN/hnrLa6jphCyQTYwALpEnsGQwg6/lbCHgrtAwkVj5lqhX402g1qgG4HV2qEX6rkca4sL1me338Peuqro+v1Rju5AxMHS5XmZbhkj20RCIddsU4Jqo7UAE4/fVAaoeCEl6JSwrFd9/hBF4UWGIskIHZ1Kv0MNCHU0OL1f5LUHdPiXyUtSubfkzHX/E9r5KWThZWZWOUvfussb3haRy5SEEY7m5ZljvssC0rwmHGLtwi5RExTohfthdGkkgfPPE485lDfp9lSyzSfzc/XNs+negtGMd3FdY7fYfEfXV1TcgacxfB5Uyp39F9lyV/NxEyCfIMopEFhSQn54E1yHAhmAIVRUVTZOpB+nUbdAVxK4weuxVksoFK9q4BYhyTHd4dX+a56Gp/qnZRr0MzRq4t00gJKh1lFmdXbcpK36Io8Vdmwht1WzGjxO1hknnbC5gdOJYNcOavaDpLP+lHAMMedYXAuRLkP3wFN4P4wwXPj35Elryh+CQRVryn0uWQHt286tdRBbyBqEcYnB5k7xczUlA+xdrKJX1PgfBhOI/U1EIv9trPKahaHg8Kr4f9z8v1Jn6BFzHwjrkTPDuyHDu8wTRbUVj5fJ5OEVhIYQiPI/pm698Ox8e5vmVAqO4Wj+KA/R77lzlZuYPHrlBHs+dNbNIZynDyIQiyuMxH91H2By21qc24hkKAFkCoe5Cru4GPE9Eka+uFCZ3Kvsr22+GnWE30CbXnsveDO732Nepmt6/ovwM92gbbxAmEg7lXMNxKAu/pTKo8FsvCReeZNEf1pWfi1MBIO6LSavlIrA0HMjcDIV60Ztecl9oflIMhBugRYQYAQ==",
+           "thinking": "",
+           "type": "thinking"
+          },
+          {
+           "id": "toolu_013WXrufn6WmiXHAimkvcDsn",
+           "caller": {
+            "type": "direct"
+           },
+           "input": {
+            "flight_number": "HAT087",
+            "date": "2024-05-18"
+           },
+           "name": "get_flight_status",
+           "type": "tool_use"
+          },
+          {
+           "id": "toolu_01FnSFgFYXdr3FkbNytjKFC4",
+           "caller": {
+            "type": "direct"
+           },
+           "input": {
+            "origin": "ORD",
+            "destination": "SEA",
+            "date": "2024-05-18"
+           },
+           "name": "search_direct_flights",
+           "type": "tool_use"
+          }
+         ]
+        },
+        {
+         "role": "user",
+         "content": [
+          {
+           "type": "tool_result",
+           "tool_use_id": "toolu_013WXrufn6WmiXHAimkvcDsn",
+           "content": "{\"status\": \"cancelled\"}"
+          },
+          {
+           "type": "tool_result",
+           "tool_use_id": "toolu_01FnSFgFYXdr3FkbNytjKFC4",
+           "content": "{\"flights\": [{\"flight_number\": \"HAT301\", \"status\": \"on time\", \"origin\": \"ORD\", \"destination\": \"SEA\", \"seats_business\": 2}]}"
+          }
+         ]
+        }
+       ]
+      },
+      "redactionState": "full",
+      "byteLength": 5726
+     },
+     "modelRef": {
+      "provider": "claude",
+      "requested": "claude-haiku-5-5",
+      "used": "claude-haiku-5-5"
+     },
+     "attributes": {
+      "provider": "claude",
+      "method": "messages.stream",
+      "workflowKey": "airline_support",
+      "workflowLabel": null,
+      "sessionId": "task-2",
+      "conversationId": null,
+      "userId": null,
+      "organizationId": null,
+      "metadata": null,
+      "stream": {
+       "timeToFirstChunkMs": 800.142,
+       "timeToFirstTokenMs": 1321.873,
+       "chunks": 18,
+       "end": "completed",
+       "finishReason": "tool_use"
+      }
+     },
+     "endedAt": "2026-12-02T07:48:00.832Z",
+     "outputPayload": {
+      "contentType": "json",
+      "value": {
+       "id": "msg_011ChcXikK5DpwZ8UNyBTaQg",
+       "container": null,
+       "content": [
+        {
+         "signature": "CAQSoQgKEAgUGAI4AUIIdGhpbmtpbmcSDOF2hgqO/H392LoY5RoMT42Ix7MJjKbJgBAGIjCyggcWVI2y0yloNNE+bPlyiqVMbd5tZzh360vK4Cb+0hjsrf4Fbzt/e4EpD6PQkFYqvgftkNHXw+WQU3DMwC3vjtVSAJR3lDX2lVlVgCLkftMMn5O+9nY1xmPOBfBPKB7gi+WMOVc3JrMnWt9hZSeEIZtAgHcVHrtX/u9BrbUpdPr6XpOA4Xfknxc/bDjg6FaEYYmRB5DCUGYAkDDCBcLqOrQfsm7GZUenuwEFK9+GU8uezqeE4FJqfiIoOVGEuFKBUwFqpAeGzxKQs6iCX+KA+ftfY+lwuKEEUsst9OEB1yrX3tGckn581SBztTDuiKM7st1ZHhyOVcG8gAwzX4kKbDUrWe6ig5smN61UyQ6izvt/oHNCDbm1wqUEfHmLh5L6zKKf1wMGksMIM+UqkNKnOLor2FlUyKY9/1UBbvZbqSgNSqYop38jF8ZXKDvcnDPBeP4T+V+CpTYrYuTuB9L+0wWQT8jQG3beTAzppcyum+fJYAz3yxx7aLluvIY5kuu7uTGH0oZFHwsK6KNB8yjCpzzDquwvAuqfApwGmzgYH5yfDPTg/utE2FIm+QPyEe8D45MNH5I8zxd5hNsA31uTKZZXpD8Bf7nYvPfc3qsJCEhZdFCgpjSBO3SONeOSvEmFMu5AsSwLx0+vDI9exNrobs7iZmjttRYKwv2jdfaiiI9SB88rWRONG5JxPg4Mw1hSL5IKVs3fmzLvtWuBn3wsP+2ydADmS6ZZQQXZt52gxtsBJfbn80DrsXVj6X5ARXLCE9wfgBOZrHufha7lsSSqN97bndvQZsSehFF7Dc2KssU4QCGsB44uUf7lFz0pTZ6oUb5La126QGGJ8i3F+7QOVTLbhPcCsfL1MIty8lBnXDUyQ53Jqm087Ve8y1c4zW4fqLeg14u1o3fYEz4EY0pKxYfsCZ5Kvk7Bq0JIf193RsZ8j68FcubCFLEfLMBBuM10VFf+6Z0wcSalrSM4RnXyaT4kmvtSKBKz329/X39xiAJezfNwzo5Gnt7HXG+vlAYssoLg79c0d02pP6OhL+GFuoDqj8iktKkw8xfyDjGNFrEYP02E3Dr3cIKEK0gyIP7sCq/ZavPmHepE4Px//oPgfNN7li8NKLjDAXVmnfsXP600wzwzEzsd0F74ghSX3rf7sdMBnB4kipnu3oX3C56ipB1hTZFID168sFNN7q6cQS2VFtfYndqMq9Dyw1tKD9msa095aTLFiDic7HbhAS6hwqDm83MB1HgEtfgy+p3GSJ++p9ahfqhEW44k3xKOxFcMtBdb1umXZYfwmn4ygvEbeUkxYa8/npPYgJmbcv2IxXawhT9TRBM9yyUvIVzLx42uGAE=",
+         "thinking": "",
+         "type": "thinking"
+        },
+        {
+         "id": "toolu_01JoU8fk5bp3EJrbuX7vGmaQ",
+         "caller": {
+          "type": "direct"
+         },
+         "input": {
+          "reservation_id": "M20IZO",
+          "reason": "Flight HAT087 on 2024-05-18 was cancelled by the airline; customer requested cancellation."
+         },
+         "name": "cancel_reservation",
+         "type": "tool_use",
+         "toolset_name": null
+        }
+       ],
+       "diagnostics": null,
+       "model": "claude-haiku-5-5",
+       "role": "assistant",
+       "stop_details": null,
+       "stop_reason": "tool_use",
+       "stop_sequence": null,
+       "type": "message",
+       "usage": {
+        "cache_creation": {
+         "ephemeral_1h_input_tokens": 0,
+         "ephemeral_5m_input_tokens": 0
+        },
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "inference_geo": "global",
+        "input_tokens": 1542,
+        "output_tokens": 228,
+        "output_tokens_details": {
+         "thinking_tokens": 111
+        },
+        "server_tool_use": null,
+        "service_tier": "standard",
+        "speed": "standard"
+       }
+      },
+      "redactionState": "full",
+      "byteLength": 2284
+     },
+     "usage": {
+      "inputTokens": 1542,
+      "outputTokens": 228,
+      "cacheReadInputTokens": 0,
+      "cacheCreationInputTokens": 0,
+      "totalTokens": 1770
+     }
+    },
+    {
+     "spanId": "span_od2EJHLMsVEQHoCs1L9RYg",
+     "parentSpanId": "span_ae66Naik3AudjAtVCS4p_g",
+     "name": "claude.messages.stream",
+     "kind": "llm",
+     "startedAt": "2026-12-02T07:48:00.833Z",
+     "status": "success",
+     "inputPayload": {
+      "contentType": "json",
+      "value": {
+       "model": "claude-haiku-5-5",
+       "max_tokens": 1024,
+       "system": "You are an airline customer service agent. Use the tools to look things up; never guess. Policy: basic_economy reservations cannot be cancelled unless the airline cancelled the flight. Reservations with insurance may be cancelled for health or weather reasons. Business reservations may always be cancelled. Keep answers short. The user has already confirmed any action they ask for.",
+       "tools": [
+        {
+         "name": "get_reservation_details",
+         "description": "Look up a reservation by its 6-character id.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "reservation_id": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "reservation_id"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "get_flight_status",
+         "description": "Status of a flight on a date (YYYY-MM-DD).",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "flight_number": {
+            "type": "string"
+           },
+           "date": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "flight_number",
+           "date"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "search_direct_flights",
+         "description": "Direct flights between two airports on a date.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "origin": {
+            "type": "string"
+           },
+           "destination": {
+            "type": "string"
+           },
+           "date": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "origin",
+           "destination",
+           "date"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "cancel_reservation",
+         "description": "Cancel a reservation. Only allowed if the policy permits it.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "reservation_id": {
+            "type": "string"
+           },
+           "reason": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "reservation_id",
+           "reason"
+          ]
+         },
+         "eager_input_streaming": true
+        }
+       ],
+       "messages": [
+        {
+         "role": "user",
+         "content": "Noah Kim here, reservation M20IZO. My flight got cancelled - what are my options for the same day? Then cancel my reservation."
+        },
+        {
+         "role": "assistant",
+         "content": [
+          {
+           "signature": "CAQS7wUKEAgUGAI4AUIIdGhpbmtpbmcSDEIn0RsSScuhMTNY2xoM5TZJjTKjRXtTaO7FIjAEM2RBbIEz2nzOlJLZnO/eQDPFvDQjtWO3md343ue4tVUFN1k7vIvscKf2SVW2wLUqjAUz/dYaEbMls/FMVTTX2krS2QMguHqewNQT1D+lX8F6e1J0KEe+LUHhnnh8RTCiHUMB2rARNMzW1FqYdNIdtHQsSwC728J9IqsfXCOjgsVmG4WimyG0GOBp+RBpR7Vb7Yh6tMOfGsuPDjjg0mBJX/pQM0uWON8stE85He1nnyXK3WSTDIPENSwGv1lrr9lI7Bjdm2tirHPDKHxy3EIX657Ul7P0ceM4jqXcUtSZA9za5ILwd82furCoENQ9p35cReNIEin7id/GcmWtrcXtpIoProapXikiXyTZWP2eq+phwG+IO8T2+aJkdwIFnk0qlpegq2kZvRwj/bX76xQ8B6O5YmUSoRkFQGWJVj5z9nTaLUtBWc6443xIYK1uQLLYiUXdfZTbW8n+EzmG5JJlSP4gX7hyQhrR8I8gY9ylzSHtWW0qkzRg+UefokdEiJK0GQBEXQJgDUy5DR1OCgbS+4jm4UisKpqCWuWw2Mm6TKeMEzLHCa98z+awN/OTjbxrgO2SxA9F15pEmTlS8ba0tZkqU7BjKhFUxpDBQ6J0pGaYhMlSKGR2OSYURzX7wFU3OybSYzDKXNuc9HYTTefoSiRozTwpAjzaCbfOnK1cGHt33Abmjq7u5PgXbCmn8IU/jk6TY2wQHpbn78L+Z0//BLfG/27pTrVB4rD/olq86qEz69FH5LAywVbIwevFNM3YUR7l7xr5HvOIur1OwQowY/a/X5+aREiF4u85u+QQlEgJW3RPMOirE/qbs8AlJ/OP1DhUac/qr6AnQRj1XIQD4j2Ggj4Hcj8VqG+ylUmHM7yrybjim0XdhKPSFEjsFMu8BRq9oqK8ZoME+6yJ5Hc6G9vPzuSupL2ifEMqgJ6tGAE=",
+           "thinking": "",
+           "type": "thinking"
+          },
+          {
+           "id": "toolu_01Jc61LwFcefF9jiuQQ26GSX",
+           "caller": {
+            "type": "direct"
+           },
+           "input": {
+            "reservation_id": "M20IZO"
+           },
+           "name": "get_reservation_details",
+           "type": "tool_use"
+          }
+         ]
+        },
+        {
+         "role": "user",
+         "content": [
+          {
+           "type": "tool_result",
+           "tool_use_id": "toolu_01Jc61LwFcefF9jiuQQ26GSX",
+           "content": "{\"user_id\": \"noah_kim_1207\", \"flights\": [{\"flight_number\": \"HAT087\", \"date\": \"2024-05-18\", \"origin\": \"ORD\", \"destination\": \"SEA\"}], \"cabin\": \"business\", \"insurance\": false, \"status\": \"confirmed\"}"
+          }
+         ]
+        },
+        {
+         "role": "assistant",
+         "content": [
+          {
+           "signature": "CAQSyAkKEAgUGAI4AUIIdGhpbmtpbmcSDHlzEt0SQ6mp1ix2YRoMzll+pUHQ0Kn073jOIjBs/R9kghnN1d6xm5HxmZ1P1AgJr8Vs7mj9hNLPYm6oQzcBhYErySmDvIeAT77zPJ0q5QhZ+Qyp0sIXTqRi2JaiBbDzfMAaUtWUc6Gq04TRigertWLWCSCx1a1d3IuSXOgz0NEbLbqD0rnNAGjFQtmlupKn5QZ6tHDSpmEwKOCT38iU2JygIm6ntZKl7pPdb/oeJ94gfZAy6XlmDvf/vkb+wCVGYjPal4nhMU63FYrptyBmoFHqIP5DRa5hYnUH0+CEGE0sHyx8r+Zwv0jK4qt7SKkszNUt1Mc6lJG/BUcoLlDB0kom13220Cagt/lFq89nQN64AKqGoXqt7rR/O5Q9VSaIEF0xs6ErH0EnU0Qv//bVGwwpOiiosshY6pDdbfEw4PGc5r8Yoan4cM2IBhJqicCUZrlbVcsTxK4ZIYoIG+EsKLzFNA4Z56M5UVsvRHkC3J/IrpmdQPYsh7+OucRI2wOZ8zFYAAp0J7dm2WmPS/dS1JgjOaqQO6nKPqVqwe1lfH8mEdGmlUK66xTnTu1TfoTadEr9FRtRzYqCxBFC0tmpMLaKrAf93eBJaRuYn7hS6yDzthllVAFP2K6+OAL2MeQTUFr7r04ERYLce/oJAN9CnN6w6d8WnToaGyAEOsT0iT3bhiRXf0y5m5L0lrka59W3S/3lVnP4ueOz36Qgp13yvAw91cceGgtKDYHp1LT8s6GBkCvaDdEBfR7BytqtCReF4hKUvzN/hnrLa6jphCyQTYwALpEnsGQwg6/lbCHgrtAwkVj5lqhX402g1qgG4HV2qEX6rkca4sL1me338Peuqro+v1Rju5AxMHS5XmZbhkj20RCIddsU4Jqo7UAE4/fVAaoeCEl6JSwrFd9/hBF4UWGIskIHZ1Kv0MNCHU0OL1f5LUHdPiXyUtSubfkzHX/E9r5KWThZWZWOUvfussb3haRy5SEEY7m5ZljvssC0rwmHGLtwi5RExTohfthdGkkgfPPE485lDfp9lSyzSfzc/XNs+negtGMd3FdY7fYfEfXV1TcgacxfB5Uyp39F9lyV/NxEyCfIMopEFhSQn54E1yHAhmAIVRUVTZOpB+nUbdAVxK4weuxVksoFK9q4BYhyTHd4dX+a56Gp/qnZRr0MzRq4t00gJKh1lFmdXbcpK36Io8Vdmwht1WzGjxO1hknnbC5gdOJYNcOavaDpLP+lHAMMedYXAuRLkP3wFN4P4wwXPj35Elryh+CQRVryn0uWQHt286tdRBbyBqEcYnB5k7xczUlA+xdrKJX1PgfBhOI/U1EIv9trPKahaHg8Kr4f9z8v1Jn6BFzHwjrkTPDuyHDu8wTRbUVj5fJ5OEVhIYQiPI/pm698Ox8e5vmVAqO4Wj+KA/R77lzlZuYPHrlBHs+dNbNIZynDyIQiyuMxH91H2By21qc24hkKAFkCoe5Cru4GPE9Eka+uFCZ3Kvsr22+GnWE30CbXnsveDO732Nepmt6/ovwM92gbbxAmEg7lXMNxKAu/pTKo8FsvCReeZNEf1pWfi1MBIO6LSavlIrA0HMjcDIV60Ztecl9oflIMhBugRYQYAQ==",
+           "thinking": "",
+           "type": "thinking"
+          },
+          {
+           "id": "toolu_013WXrufn6WmiXHAimkvcDsn",
+           "caller": {
+            "type": "direct"
+           },
+           "input": {
+            "flight_number": "HAT087",
+            "date": "2024-05-18"
+           },
+           "name": "get_flight_status",
+           "type": "tool_use"
+          },
+          {
+           "id": "toolu_01FnSFgFYXdr3FkbNytjKFC4",
+           "caller": {
+            "type": "direct"
+           },
+           "input": {
+            "origin": "ORD",
+            "destination": "SEA",
+            "date": "2024-05-18"
+           },
+           "name": "search_direct_flights",
+           "type": "tool_use"
+          }
+         ]
+        },
+        {
+         "role": "user",
+         "content": [
+          {
+           "type": "tool_result",
+           "tool_use_id": "toolu_013WXrufn6WmiXHAimkvcDsn",
+           "content": "{\"status\": \"cancelled\"}"
+          },
+          {
+           "type": "tool_result",
+           "tool_use_id": "toolu_01FnSFgFYXdr3FkbNytjKFC4",
+           "content": "{\"flights\": [{\"flight_number\": \"HAT301\", \"status\": \"on time\", \"origin\": \"ORD\", \"destination\": \"SEA\", \"seats_business\": 2}]}"
+          }
+         ]
+        },
+        {
+         "role": "assistant",
+         "content": [
+          {
+           "signature": "CAQSoQgKEAgUGAI4AUIIdGhpbmtpbmcSDOF2hgqO/H392LoY5RoMT42Ix7MJjKbJgBAGIjCyggcWVI2y0yloNNE+bPlyiqVMbd5tZzh360vK4Cb+0hjsrf4Fbzt/e4EpD6PQkFYqvgftkNHXw+WQU3DMwC3vjtVSAJR3lDX2lVlVgCLkftMMn5O+9nY1xmPOBfBPKB7gi+WMOVc3JrMnWt9hZSeEIZtAgHcVHrtX/u9BrbUpdPr6XpOA4Xfknxc/bDjg6FaEYYmRB5DCUGYAkDDCBcLqOrQfsm7GZUenuwEFK9+GU8uezqeE4FJqfiIoOVGEuFKBUwFqpAeGzxKQs6iCX+KA+ftfY+lwuKEEUsst9OEB1yrX3tGckn581SBztTDuiKM7st1ZHhyOVcG8gAwzX4kKbDUrWe6ig5smN61UyQ6izvt/oHNCDbm1wqUEfHmLh5L6zKKf1wMGksMIM+UqkNKnOLor2FlUyKY9/1UBbvZbqSgNSqYop38jF8ZXKDvcnDPBeP4T+V+CpTYrYuTuB9L+0wWQT8jQG3beTAzppcyum+fJYAz3yxx7aLluvIY5kuu7uTGH0oZFHwsK6KNB8yjCpzzDquwvAuqfApwGmzgYH5yfDPTg/utE2FIm+QPyEe8D45MNH5I8zxd5hNsA31uTKZZXpD8Bf7nYvPfc3qsJCEhZdFCgpjSBO3SONeOSvEmFMu5AsSwLx0+vDI9exNrobs7iZmjttRYKwv2jdfaiiI9SB88rWRONG5JxPg4Mw1hSL5IKVs3fmzLvtWuBn3wsP+2ydADmS6ZZQQXZt52gxtsBJfbn80DrsXVj6X5ARXLCE9wfgBOZrHufha7lsSSqN97bndvQZsSehFF7Dc2KssU4QCGsB44uUf7lFz0pTZ6oUb5La126QGGJ8i3F+7QOVTLbhPcCsfL1MIty8lBnXDUyQ53Jqm087Ve8y1c4zW4fqLeg14u1o3fYEz4EY0pKxYfsCZ5Kvk7Bq0JIf193RsZ8j68FcubCFLEfLMBBuM10VFf+6Z0wcSalrSM4RnXyaT4kmvtSKBKz329/X39xiAJezfNwzo5Gnt7HXG+vlAYssoLg79c0d02pP6OhL+GFuoDqj8iktKkw8xfyDjGNFrEYP02E3Dr3cIKEK0gyIP7sCq/ZavPmHepE4Px//oPgfNN7li8NKLjDAXVmnfsXP600wzwzEzsd0F74ghSX3rf7sdMBnB4kipnu3oX3C56ipB1hTZFID168sFNN7q6cQS2VFtfYndqMq9Dyw1tKD9msa095aTLFiDic7HbhAS6hwqDm83MB1HgEtfgy+p3GSJ++p9ahfqhEW44k3xKOxFcMtBdb1umXZYfwmn4ygvEbeUkxYa8/npPYgJmbcv2IxXawhT9TRBM9yyUvIVzLx42uGAE=",
+           "thinking": "",
+           "type": "thinking"
+          },
+          {
+           "id": "toolu_01JoU8fk5bp3EJrbuX7vGmaQ",
+           "caller": {
+            "type": "direct"
+           },
+           "input": {
+            "reservation_id": "M20IZO",
+            "reason": "Flight HAT087 on 2024-05-18 was cancelled by the airline; customer requested cancellation."
+           },
+           "name": "cancel_reservation",
+           "type": "tool_use"
+          }
+         ]
+        },
+        {
+         "role": "user",
+         "content": [
+          {
+           "type": "tool_result",
+           "tool_use_id": "toolu_01JoU8fk5bp3EJrbuX7vGmaQ",
+           "content": "{\"ok\": true, \"reservation_id\": \"M20IZO\"}"
+          }
+         ]
+        }
+       ]
+      },
+      "redactionState": "full",
+      "byteLength": 7636
+     },
+     "modelRef": {
+      "provider": "claude",
+      "requested": "claude-haiku-5-5",
+      "used": "claude-haiku-5-5"
+     },
+     "attributes": {
+      "provider": "claude",
+      "method": "messages.stream",
+      "workflowKey": "airline_support",
+      "workflowLabel": null,
+      "sessionId": "task-2",
+      "conversationId": null,
+      "userId": null,
+      "organizationId": null,
+      "metadata": null,
+      "stream": {
+       "timeToFirstChunkMs": 710.301,
+       "timeToFirstTokenMs": 711.111,
+       "chunks": 29,
+       "end": "completed",
+       "finishReason": "end_turn"
+      }
+     },
+     "endedAt": "2026-12-02T07:48:02.029Z",
+     "outputPayload": {
+      "contentType": "json",
+      "value": {
+       "id": "msg_011ChcXirzuHQyCvHYJXEYVd",
+       "container": null,
+       "content": [
+        {
+         "citations": null,
+         "text": "Mr. Kim, your flight HAT087 (ORD\u2192SEA, May 18, 2024) was cancelled by the airline.\n\n**Same-day option:** HAT301, ORD\u2192SEA, on time, with 2 business seats available. I can't book it now since reservation M20IZO is cancelled.\n\nReservation M20IZO has been cancelled.",
+         "type": "text"
+        }
+       ],
+       "diagnostics": null,
+       "model": "claude-haiku-5-5",
+       "role": "assistant",
+       "stop_details": null,
+       "stop_reason": "end_turn",
+       "stop_sequence": null,
+       "type": "message",
+       "usage": {
+        "cache_creation": {
+         "ephemeral_1h_input_tokens": 0,
+         "ephemeral_5m_input_tokens": 0
+        },
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "inference_geo": "global",
+        "input_tokens": 1797,
+        "output_tokens": 117,
+        "output_tokens_details": {
+         "thinking_tokens": 0
+        },
+        "server_tool_use": null,
+        "service_tier": "standard",
+        "speed": "standard"
+       }
+      },
+      "redactionState": "full",
+      "byteLength": 860
+     },
+     "usage": {
+      "inputTokens": 1797,
+      "outputTokens": 117,
+      "cacheReadInputTokens": 0,
+      "cacheCreationInputTokens": 0,
+      "totalTokens": 1914
+     }
+    }
+   ]
+  },
+  {
+   "workflowKey": "airline_support",
+   "sessionId": "task-3",
+   "traceId": "trace_aZz17QhfyWYV_Jc5BOO0MQ",
+   "runId": "run_cCrY4VQ8HWe9M1Zvd9OPng",
+   "rootSpanId": "span_uCwIMIIdXifdiRSbCjC14g",
+   "spans": [
+    {
+     "spanId": "span_uCwIMIIdXifdiRSbCjC14g",
+     "name": "airline_support",
+     "kind": "workflow",
+     "startedAt": "2026-12-02T07:48:02.031Z",
+     "status": "success",
+     "attributes": {
+      "project": "default",
+      "environment": "development",
+      "metadata": null
+     },
+     "endedAt": "2026-12-02T07:48:03.599Z"
+    },
+    {
+     "spanId": "span_IU1k0a8H9cPgVk8ktrwbIA",
+     "parentSpanId": "span_uCwIMIIdXifdiRSbCjC14g",
+     "name": "claude.messages.create",
+     "kind": "llm",
+     "startedAt": "2026-12-02T07:48:02.031Z",
+     "status": "success",
+     "inputPayload": {
+      "contentType": "json",
+      "value": {
+       "model": "claude-haiku-5-5",
+       "max_tokens": 1024,
+       "system": "You are an airline customer service agent. Use the tools to look things up; never guess. Policy: basic_economy reservations cannot be cancelled unless the airline cancelled the flight. Reservations with insurance may be cancelled for health or weather reasons. Business reservations may always be cancelled. Keep answers short. The user has already confirmed any action they ask for.",
+       "tools": [
+        {
+         "name": "get_reservation_details",
+         "description": "Look up a reservation by its 6-character id.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "reservation_id": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "reservation_id"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "get_flight_status",
+         "description": "Status of a flight on a date (YYYY-MM-DD).",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "flight_number": {
+            "type": "string"
+           },
+           "date": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "flight_number",
+           "date"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "search_direct_flights",
+         "description": "Direct flights between two airports on a date.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "origin": {
+            "type": "string"
+           },
+           "destination": {
+            "type": "string"
+           },
+           "date": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "origin",
+           "destination",
+           "date"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "cancel_reservation",
+         "description": "Cancel a reservation. Only allowed if the policy permits it.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "reservation_id": {
+            "type": "string"
+           },
+           "reason": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "reservation_id",
+           "reason"
+          ]
+         },
+         "eager_input_streaming": true
+        }
+       ],
+       "messages": [
+        {
+         "role": "user",
+         "content": "Can you check the status of HAT223 on 2024-05-20 and HAT087 on 2024-05-18?"
+        }
+       ],
+       "stream": true
+      },
+      "redactionState": "full",
+      "byteLength": 1664
+     },
+     "modelRef": {
+      "provider": "claude",
+      "requested": "claude-haiku-5-5",
+      "used": "claude-haiku-5-5"
+     },
+     "attributes": {
+      "provider": "claude",
+      "method": "messages.create",
+      "workflowKey": "airline_support",
+      "workflowLabel": null,
+      "sessionId": "task-3",
+      "conversationId": null,
+      "userId": null,
+      "organizationId": null,
+      "metadata": null,
+      "stream": {
+       "timeToFirstChunkMs": 534.197,
+       "timeToFirstTokenMs": 535.281,
+       "chunks": 15,
+       "end": "completed",
+       "finishReason": "tool_use"
+      }
+     },
+     "endedAt": "2026-12-02T07:48:02.952Z",
+     "outputPayload": {
+      "contentType": "json",
+      "value": {
+       "id": "msg_011ChcXix6Eh1TzDDdCNXtjh",
+       "container": null,
+       "content": [
+        {
+         "id": "toolu_01NE62Qv4iG6PnhHtqk4WnMm",
+         "caller": {
+          "type": "direct"
+         },
+         "input": {
+          "flight_number": "HAT223",
+          "date": "2024-05-20"
+         },
+         "name": "get_flight_status",
+         "type": "tool_use",
+         "toolset_name": null
+        },
+        {
+         "id": "toolu_01E8GkaSrWdvG5HQCuzp4WoF",
+         "caller": {
+          "type": "direct"
+         },
+         "input": {
+          "flight_number": "HAT087",
+          "date": "2024-05-18"
+         },
+         "name": "get_flight_status",
+         "type": "tool_use",
+         "toolset_name": null
+        }
+       ],
+       "diagnostics": null,
+       "model": "claude-haiku-5-5",
+       "role": "assistant",
+       "stop_details": null,
+       "stop_reason": "tool_use",
+       "stop_sequence": null,
+       "type": "message",
+       "usage": {
+        "cache_creation": {
+         "ephemeral_1h_input_tokens": 0,
+         "ephemeral_5m_input_tokens": 0
+        },
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "inference_geo": "global",
+        "input_tokens": 865,
+        "output_tokens": 161,
+        "output_tokens_details": {
+         "thinking_tokens": 0
+        },
+        "server_tool_use": null,
+        "service_tier": "standard",
+        "speed": "standard"
+       }
+      },
+      "redactionState": "full",
+      "byteLength": 915
+     },
+     "usage": {
+      "inputTokens": 865,
+      "outputTokens": 161,
+      "cacheReadInputTokens": 0,
+      "cacheCreationInputTokens": 0,
+      "totalTokens": 1026
+     }
+    },
+    {
+     "spanId": "span_3bh8EKImqN6gGbjmmkp9vQ",
+     "parentSpanId": "span_uCwIMIIdXifdiRSbCjC14g",
+     "name": "claude.messages.create",
+     "kind": "llm",
+     "startedAt": "2026-12-02T07:48:02.952Z",
+     "status": "success",
+     "inputPayload": {
+      "contentType": "json",
+      "value": {
+       "model": "claude-haiku-5-5",
+       "max_tokens": 1024,
+       "system": "You are an airline customer service agent. Use the tools to look things up; never guess. Policy: basic_economy reservations cannot be cancelled unless the airline cancelled the flight. Reservations with insurance may be cancelled for health or weather reasons. Business reservations may always be cancelled. Keep answers short. The user has already confirmed any action they ask for.",
+       "tools": [
+        {
+         "name": "get_reservation_details",
+         "description": "Look up a reservation by its 6-character id.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "reservation_id": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "reservation_id"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "get_flight_status",
+         "description": "Status of a flight on a date (YYYY-MM-DD).",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "flight_number": {
+            "type": "string"
+           },
+           "date": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "flight_number",
+           "date"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "search_direct_flights",
+         "description": "Direct flights between two airports on a date.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "origin": {
+            "type": "string"
+           },
+           "destination": {
+            "type": "string"
+           },
+           "date": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "origin",
+           "destination",
+           "date"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "cancel_reservation",
+         "description": "Cancel a reservation. Only allowed if the policy permits it.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "reservation_id": {
+            "type": "string"
+           },
+           "reason": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "reservation_id",
+           "reason"
+          ]
+         },
+         "eager_input_streaming": true
+        }
+       ],
+       "messages": [
+        {
+         "role": "user",
+         "content": "Can you check the status of HAT223 on 2024-05-20 and HAT087 on 2024-05-18?"
+        },
+        {
+         "role": "assistant",
+         "content": [
+          {
+           "id": "toolu_01NE62Qv4iG6PnhHtqk4WnMm",
+           "caller": {
+            "type": "direct"
+           },
+           "input": {
+            "flight_number": "HAT223",
+            "date": "2024-05-20"
+           },
+           "name": "get_flight_status",
+           "type": "tool_use"
+          },
+          {
+           "id": "toolu_01E8GkaSrWdvG5HQCuzp4WoF",
+           "caller": {
+            "type": "direct"
+           },
+           "input": {
+            "flight_number": "HAT087",
+            "date": "2024-05-18"
+           },
+           "name": "get_flight_status",
+           "type": "tool_use"
+          }
+         ]
+        },
+        {
+         "role": "user",
+         "content": [
+          {
+           "type": "tool_result",
+           "tool_use_id": "toolu_01NE62Qv4iG6PnhHtqk4WnMm",
+           "content": "{\"status\": \"on time\"}"
+          },
+          {
+           "type": "tool_result",
+           "tool_use_id": "toolu_01E8GkaSrWdvG5HQCuzp4WoF",
+           "content": "{\"status\": \"cancelled\"}"
+          }
+         ]
+        }
+       ],
+       "stream": true
+      },
+      "redactionState": "full",
+      "byteLength": 2277
+     },
+     "modelRef": {
+      "provider": "claude",
+      "requested": "claude-haiku-5-5",
+      "used": "claude-haiku-5-5"
+     },
+     "attributes": {
+      "provider": "claude",
+      "method": "messages.create",
+      "workflowKey": "airline_support",
+      "workflowLabel": null,
+      "sessionId": "task-3",
+      "conversationId": null,
+      "userId": null,
+      "organizationId": null,
+      "metadata": null,
+      "stream": {
+       "timeToFirstChunkMs": 516.443,
+       "timeToFirstTokenMs": 517.401,
+       "chunks": 13,
+       "end": "completed",
+       "finishReason": "end_turn"
+      }
+     },
+     "endedAt": "2026-12-02T07:48:03.599Z",
+     "outputPayload": {
+      "contentType": "json",
+      "value": {
+       "id": "msg_011ChcXj1yed9RdGPzkVHSvM",
+       "container": null,
+       "content": [
+        {
+         "citations": null,
+         "text": "Here are the statuses:\n\n- **HAT223** on 2024-05-20: On time\n- **HAT087** on 2024-05-18: Cancelled",
+         "type": "text"
+        }
+       ],
+       "diagnostics": null,
+       "model": "claude-haiku-5-5",
+       "role": "assistant",
+       "stop_details": null,
+       "stop_reason": "end_turn",
+       "stop_sequence": null,
+       "type": "message",
+       "usage": {
+        "cache_creation": {
+         "ephemeral_1h_input_tokens": 0,
+         "ephemeral_5m_input_tokens": 0
+        },
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "inference_geo": "global",
+        "input_tokens": 1108,
+        "output_tokens": 51,
+        "output_tokens_details": {
+         "thinking_tokens": 0
+        },
+        "server_tool_use": null,
+        "service_tier": "standard",
+        "speed": "standard"
+       }
+      },
+      "redactionState": "full",
+      "byteLength": 684
+     },
+     "usage": {
+      "inputTokens": 1108,
+      "outputTokens": 51,
+      "cacheReadInputTokens": 0,
+      "cacheCreationInputTokens": 0,
+      "totalTokens": 1159
+     }
+    }
+   ]
+  },
+  {
+   "workflowKey": "airline_support",
+   "sessionId": "task-4",
+   "traceId": "trace_2AUKG8mIQjgwc8E2uLTojA",
+   "runId": "run_PhezpCO5vjkLtMjeMC5RRw",
+   "rootSpanId": "span_TIqT-RVT055KXnizISdkrg",
+   "spans": [
+    {
+     "spanId": "span_TIqT-RVT055KXnizISdkrg",
+     "name": "airline_support",
+     "kind": "workflow",
+     "startedAt": "2026-12-02T07:48:03.600Z",
+     "status": "success",
+     "attributes": {
+      "project": "default",
+      "environment": "development",
+      "metadata": null
+     },
+     "endedAt": "2026-12-02T07:48:06.072Z"
+    },
+    {
+     "spanId": "span_8rzwXcvnmtLarZc4sf9mQg",
+     "parentSpanId": "span_TIqT-RVT055KXnizISdkrg",
+     "name": "claude.messages.stream",
+     "kind": "llm",
+     "startedAt": "2026-12-02T07:48:03.600Z",
+     "status": "success",
+     "inputPayload": {
+      "contentType": "json",
+      "value": {
+       "model": "claude-haiku-5-5",
+       "max_tokens": 1024,
+       "system": "You are an airline customer service agent. Use the tools to look things up; never guess. Policy: basic_economy reservations cannot be cancelled unless the airline cancelled the flight. Reservations with insurance may be cancelled for health or weather reasons. Business reservations may always be cancelled. Keep answers short. The user has already confirmed any action they ask for.",
+       "tools": [
+        {
+         "name": "get_reservation_details",
+         "description": "Look up a reservation by its 6-character id.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "reservation_id": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "reservation_id"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "get_flight_status",
+         "description": "Status of a flight on a date (YYYY-MM-DD).",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "flight_number": {
+            "type": "string"
+           },
+           "date": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "flight_number",
+           "date"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "search_direct_flights",
+         "description": "Direct flights between two airports on a date.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "origin": {
+            "type": "string"
+           },
+           "destination": {
+            "type": "string"
+           },
+           "date": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "origin",
+           "destination",
+           "date"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "cancel_reservation",
+         "description": "Cancel a reservation. Only allowed if the policy permits it.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "reservation_id": {
+            "type": "string"
+           },
+           "reason": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "reservation_id",
+           "reason"
+          ]
+         },
+         "eager_input_streaming": true
+        }
+       ],
+       "messages": [
+        {
+         "role": "user",
+         "content": "Mia again, reservation ZFA04Y. I'm sick and can't fly. Please cancel it."
+        }
+       ]
+      },
+      "redactionState": "full",
+      "byteLength": 1648
+     },
+     "modelRef": {
+      "provider": "claude",
+      "requested": "claude-haiku-5-5",
+      "used": "claude-haiku-5-5"
+     },
+     "attributes": {
+      "provider": "claude",
+      "method": "messages.stream",
+      "workflowKey": "airline_support",
+      "workflowLabel": null,
+      "sessionId": "task-4",
+      "conversationId": null,
+      "userId": null,
+      "organizationId": null,
+      "metadata": null,
+      "stream": {
+       "timeToFirstChunkMs": 446.914,
+       "timeToFirstTokenMs": 448.008,
+       "chunks": 9,
+       "end": "completed",
+       "finishReason": "tool_use"
+      }
+     },
+     "endedAt": "2026-12-02T07:48:04.150Z",
+     "outputPayload": {
+      "contentType": "json",
+      "value": {
+       "id": "msg_011ChcXj4uGVU7qEPTQTk7PB",
+       "container": null,
+       "content": [
+        {
+         "id": "toolu_01N23GZNeyfwewihHCx1oGjb",
+         "caller": {
+          "type": "direct"
+         },
+         "input": {
+          "reservation_id": "ZFA04Y"
+         },
+         "name": "get_reservation_details",
+         "type": "tool_use",
+         "toolset_name": null
+        }
+       ],
+       "diagnostics": null,
+       "model": "claude-haiku-5-5",
+       "role": "assistant",
+       "stop_details": null,
+       "stop_reason": "tool_use",
+       "stop_sequence": null,
+       "type": "message",
+       "usage": {
+        "cache_creation": {
+         "ephemeral_1h_input_tokens": 0,
+         "ephemeral_5m_input_tokens": 0
+        },
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "inference_geo": "global",
+        "input_tokens": 863,
+        "output_tokens": 61,
+        "output_tokens_details": {
+         "thinking_tokens": 0
+        },
+        "server_tool_use": null,
+        "service_tier": "standard",
+        "speed": "standard"
+       }
+      },
+      "redactionState": "full",
+      "byteLength": 714
+     },
+     "usage": {
+      "inputTokens": 863,
+      "outputTokens": 61,
+      "cacheReadInputTokens": 0,
+      "cacheCreationInputTokens": 0,
+      "totalTokens": 924
+     }
+    },
+    {
+     "spanId": "span_AeOw_lk3Lv_A2ZRKpOa8uA",
+     "parentSpanId": "span_TIqT-RVT055KXnizISdkrg",
+     "name": "claude.messages.stream",
+     "kind": "llm",
+     "startedAt": "2026-12-02T07:48:04.150Z",
+     "status": "success",
+     "inputPayload": {
+      "contentType": "json",
+      "value": {
+       "model": "claude-haiku-5-5",
+       "max_tokens": 1024,
+       "system": "You are an airline customer service agent. Use the tools to look things up; never guess. Policy: basic_economy reservations cannot be cancelled unless the airline cancelled the flight. Reservations with insurance may be cancelled for health or weather reasons. Business reservations may always be cancelled. Keep answers short. The user has already confirmed any action they ask for.",
+       "tools": [
+        {
+         "name": "get_reservation_details",
+         "description": "Look up a reservation by its 6-character id.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "reservation_id": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "reservation_id"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "get_flight_status",
+         "description": "Status of a flight on a date (YYYY-MM-DD).",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "flight_number": {
+            "type": "string"
+           },
+           "date": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "flight_number",
+           "date"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "search_direct_flights",
+         "description": "Direct flights between two airports on a date.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "origin": {
+            "type": "string"
+           },
+           "destination": {
+            "type": "string"
+           },
+           "date": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "origin",
+           "destination",
+           "date"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "cancel_reservation",
+         "description": "Cancel a reservation. Only allowed if the policy permits it.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "reservation_id": {
+            "type": "string"
+           },
+           "reason": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "reservation_id",
+           "reason"
+          ]
+         },
+         "eager_input_streaming": true
+        }
+       ],
+       "messages": [
+        {
+         "role": "user",
+         "content": "Mia again, reservation ZFA04Y. I'm sick and can't fly. Please cancel it."
+        },
+        {
+         "role": "assistant",
+         "content": [
+          {
+           "id": "toolu_01N23GZNeyfwewihHCx1oGjb",
+           "caller": {
+            "type": "direct"
+           },
+           "input": {
+            "reservation_id": "ZFA04Y"
+           },
+           "name": "get_reservation_details",
+           "type": "tool_use"
+          }
+         ]
+        },
+        {
+         "role": "user",
+         "content": [
+          {
+           "type": "tool_result",
+           "tool_use_id": "toolu_01N23GZNeyfwewihHCx1oGjb",
+           "content": "{\"user_id\": \"mia_li_3668\", \"flights\": [{\"flight_number\": \"HAT170\", \"date\": \"2024-05-16\", \"origin\": \"SFO\", \"destination\": \"JFK\"}], \"cabin\": \"economy\", \"insurance\": true, \"status\": \"confirmed\"}"
+          }
+         ]
+        }
+       ]
+      },
+      "redactionState": "full",
+      "byteLength": 2169
+     },
+     "modelRef": {
+      "provider": "claude",
+      "requested": "claude-haiku-5-5",
+      "used": "claude-haiku-5-5"
+     },
+     "attributes": {
+      "provider": "claude",
+      "method": "messages.stream",
+      "workflowKey": "airline_support",
+      "workflowLabel": null,
+      "sessionId": "task-4",
+      "conversationId": null,
+      "userId": null,
+      "organizationId": null,
+      "metadata": null,
+      "stream": {
+       "timeToFirstChunkMs": 366.772,
+       "timeToFirstTokenMs": 706.348,
+       "chunks": 19,
+       "end": "completed",
+       "finishReason": "tool_use"
+      }
+     },
+     "endedAt": "2026-12-02T07:48:05.173Z",
+     "outputPayload": {
+      "contentType": "json",
+      "value": {
+       "id": "msg_011ChcXj7BwLessCJoAtxYYQ",
+       "container": null,
+       "content": [
+        {
+         "signature": "CAQSywYKEAgUGAI4AUIIdGhpbmtpbmcSDC5NzLq82/06yYmjihoMeev1ItuKqbh3ErVvIjDoYexQT/3SfQisXs7GjW3QjuLqixuZbmr2j82l76YrpmtgbX2iGF2Y2c9KJxk+MEUq6AXGmpRBPYcp8VXuQOmXVQkh7e4D2Mfzwpp+uOyhCLx8gF5ULXpzvS1shRA490rPCijOXXMlKLgBXw0xzOaS/Vnkx1XP5QdGT1Jt5b3fP8ZB1BovQ+n5oQ5sKaif1MzvK78NXu2s/iJhQXCTr0WslI3f0jq5lr1CZRUq7R85NruNyJ9sxcxybSwKGOTQOHB+5vp8vdaGjfbX1GySXaMwQF3YQOPZ0O5WtEAlewISYoQ/5NZ7y84PqQUc0URLH9isqMWjPJApeophu1KamzL49U6vBI9NRVb2upDcyNplYpEKDQ8hnwD3nk4fooL73j32ZK3fqH1+eY2d+DMyl5DCCMogdXd+RxZoXGv3OAI+F8CAqztF92iPA2rZtZgzcMwsh6+HyaqBTeh0BH0DyubI2u1OKHmx+CUIls12pOy5FdfLsdBbe844jECcRtFobR5CW9xPj1rAnBw+Ei/Ox2PLoxaY6oDSOnLnBlJgNOTqwCYVQTxc85ILNlAB7yLc2Rr8EeKytAVdNjY3sJQZQ5KK5Be37NiytPXsnn4SnZCGzNbswpTRpnTiwHftPAcLFMwBt4ZEjunj0EqGq0g02B+iewNO6BW/1V2AA9JIulHEiggxTWMaOigcdbgLapqrfPWqTQ65vxzssklpuESg0ZrYrstbJShLVB7Wx8cnK5UkyPsF6GCL5WL5FAf/osRQdMyBP3PKiitF6yowB7Yw3Y+UqgxvHYDqU4a2CVxb4KhRvKSZmn3TdOGScMF4OUoGUWgIEmbUld7cHXamHXsSuXYK5MBqCFatYc8ulVVDVYiuWVliNkkDRRVXiyAguaZx7m89nPzJ7j6IxOE5lbO3vjPXtORFdNqH65g/5IB9+t9jYZT7baUlgJO1rQYgvBj3b70OKjQvFROPaGI5UBoSdrrMz6s+Z7WNYECwUHjVeXv8IbHN0xAbyXyBK+2yRNbdnyoKnIgCuKumeM9n6tfna9dt1GS8BEDsaYHw+AsYAQ==",
+         "thinking": "",
+         "type": "thinking"
+        },
+        {
+         "id": "toolu_01Lq9d4gJA9qfrr4DnF7cSqR",
+         "caller": {
+          "type": "direct"
+         },
+         "input": {
+          "reservation_id": "ZFA04Y",
+          "reason": "Passenger is sick and unable to fly; reservation has insurance (health reason)."
+         },
+         "name": "cancel_reservation",
+         "type": "tool_use",
+         "toolset_name": null
+        }
+       ],
+       "diagnostics": null,
+       "model": "claude-haiku-5-5",
+       "role": "assistant",
+       "stop_details": null,
+       "stop_reason": "tool_use",
+       "stop_sequence": null,
+       "type": "message",
+       "usage": {
+        "cache_creation": {
+         "ephemeral_1h_input_tokens": 0,
+         "ephemeral_5m_input_tokens": 0
+        },
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "inference_geo": "global",
+        "input_tokens": 1019,
+        "output_tokens": 182,
+        "output_tokens_details": {
+         "thinking_tokens": 73
+        },
+        "server_tool_use": null,
+        "service_tier": "standard",
+        "speed": "standard"
+       }
+      },
+      "redactionState": "full",
+      "byteLength": 1988
+     },
+     "usage": {
+      "inputTokens": 1019,
+      "outputTokens": 182,
+      "cacheReadInputTokens": 0,
+      "cacheCreationInputTokens": 0,
+      "totalTokens": 1201
+     }
+    },
+    {
+     "spanId": "span_oG1x6KtJL0xtuI3U2Yg6FQ",
+     "parentSpanId": "span_TIqT-RVT055KXnizISdkrg",
+     "name": "claude.messages.stream",
+     "kind": "llm",
+     "startedAt": "2026-12-02T07:48:05.173Z",
+     "status": "success",
+     "inputPayload": {
+      "contentType": "json",
+      "value": {
+       "model": "claude-haiku-5-5",
+       "max_tokens": 1024,
+       "system": "You are an airline customer service agent. Use the tools to look things up; never guess. Policy: basic_economy reservations cannot be cancelled unless the airline cancelled the flight. Reservations with insurance may be cancelled for health or weather reasons. Business reservations may always be cancelled. Keep answers short. The user has already confirmed any action they ask for.",
+       "tools": [
+        {
+         "name": "get_reservation_details",
+         "description": "Look up a reservation by its 6-character id.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "reservation_id": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "reservation_id"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "get_flight_status",
+         "description": "Status of a flight on a date (YYYY-MM-DD).",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "flight_number": {
+            "type": "string"
+           },
+           "date": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "flight_number",
+           "date"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "search_direct_flights",
+         "description": "Direct flights between two airports on a date.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "origin": {
+            "type": "string"
+           },
+           "destination": {
+            "type": "string"
+           },
+           "date": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "origin",
+           "destination",
+           "date"
+          ]
+         },
+         "eager_input_streaming": true
+        },
+        {
+         "name": "cancel_reservation",
+         "description": "Cancel a reservation. Only allowed if the policy permits it.",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "reservation_id": {
+            "type": "string"
+           },
+           "reason": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "reservation_id",
+           "reason"
+          ]
+         },
+         "eager_input_streaming": true
+        }
+       ],
+       "messages": [
+        {
+         "role": "user",
+         "content": "Mia again, reservation ZFA04Y. I'm sick and can't fly. Please cancel it."
+        },
+        {
+         "role": "assistant",
+         "content": [
+          {
+           "id": "toolu_01N23GZNeyfwewihHCx1oGjb",
+           "caller": {
+            "type": "direct"
+           },
+           "input": {
+            "reservation_id": "ZFA04Y"
+           },
+           "name": "get_reservation_details",
+           "type": "tool_use"
+          }
+         ]
+        },
+        {
+         "role": "user",
+         "content": [
+          {
+           "type": "tool_result",
+           "tool_use_id": "toolu_01N23GZNeyfwewihHCx1oGjb",
+           "content": "{\"user_id\": \"mia_li_3668\", \"flights\": [{\"flight_number\": \"HAT170\", \"date\": \"2024-05-16\", \"origin\": \"SFO\", \"destination\": \"JFK\"}], \"cabin\": \"economy\", \"insurance\": true, \"status\": \"confirmed\"}"
+          }
+         ]
+        },
+        {
+         "role": "assistant",
+         "content": [
+          {
+           "signature": "CAQSywYKEAgUGAI4AUIIdGhpbmtpbmcSDC5NzLq82/06yYmjihoMeev1ItuKqbh3ErVvIjDoYexQT/3SfQisXs7GjW3QjuLqixuZbmr2j82l76YrpmtgbX2iGF2Y2c9KJxk+MEUq6AXGmpRBPYcp8VXuQOmXVQkh7e4D2Mfzwpp+uOyhCLx8gF5ULXpzvS1shRA490rPCijOXXMlKLgBXw0xzOaS/Vnkx1XP5QdGT1Jt5b3fP8ZB1BovQ+n5oQ5sKaif1MzvK78NXu2s/iJhQXCTr0WslI3f0jq5lr1CZRUq7R85NruNyJ9sxcxybSwKGOTQOHB+5vp8vdaGjfbX1GySXaMwQF3YQOPZ0O5WtEAlewISYoQ/5NZ7y84PqQUc0URLH9isqMWjPJApeophu1KamzL49U6vBI9NRVb2upDcyNplYpEKDQ8hnwD3nk4fooL73j32ZK3fqH1+eY2d+DMyl5DCCMogdXd+RxZoXGv3OAI+F8CAqztF92iPA2rZtZgzcMwsh6+HyaqBTeh0BH0DyubI2u1OKHmx+CUIls12pOy5FdfLsdBbe844jECcRtFobR5CW9xPj1rAnBw+Ei/Ox2PLoxaY6oDSOnLnBlJgNOTqwCYVQTxc85ILNlAB7yLc2Rr8EeKytAVdNjY3sJQZQ5KK5Be37NiytPXsnn4SnZCGzNbswpTRpnTiwHftPAcLFMwBt4ZEjunj0EqGq0g02B+iewNO6BW/1V2AA9JIulHEiggxTWMaOigcdbgLapqrfPWqTQ65vxzssklpuESg0ZrYrstbJShLVB7Wx8cnK5UkyPsF6GCL5WL5FAf/osRQdMyBP3PKiitF6yowB7Yw3Y+UqgxvHYDqU4a2CVxb4KhRvKSZmn3TdOGScMF4OUoGUWgIEmbUld7cHXamHXsSuXYK5MBqCFatYc8ulVVDVYiuWVliNkkDRRVXiyAguaZx7m89nPzJ7j6IxOE5lbO3vjPXtORFdNqH65g/5IB9+t9jYZT7baUlgJO1rQYgvBj3b70OKjQvFROPaGI5UBoSdrrMz6s+Z7WNYECwUHjVeXv8IbHN0xAbyXyBK+2yRNbdnyoKnIgCuKumeM9n6tfna9dt1GS8BEDsaYHw+AsYAQ==",
+           "thinking": "",
+           "type": "thinking"
+          },
+          {
+           "id": "toolu_01Lq9d4gJA9qfrr4DnF7cSqR",
+           "caller": {
+            "type": "direct"
+           },
+           "input": {
+            "reservation_id": "ZFA04Y",
+            "reason": "Passenger is sick and unable to fly; reservation has insurance (health reason)."
+           },
+           "name": "cancel_reservation",
+           "type": "tool_use"
+          }
+         ]
+        },
+        {
+         "role": "user",
+         "content": [
+          {
+           "type": "tool_result",
+           "tool_use_id": "toolu_01Lq9d4gJA9qfrr4DnF7cSqR",
+           "content": "{\"ok\": true, \"reservation_id\": \"ZFA04Y\"}"
+          }
+         ]
+        }
+       ]
+      },
+      "redactionState": "full",
+      "byteLength": 3784
+     },
+     "modelRef": {
+      "provider": "claude",
+      "requested": "claude-haiku-5-5",
+      "used": "claude-haiku-5-5"
+     },
+     "attributes": {
+      "provider": "claude",
+      "method": "messages.stream",
+      "workflowKey": "airline_support",
+      "workflowLabel": null,
+      "sessionId": "task-4",
+      "conversationId": null,
+      "userId": null,
+      "organizationId": null,
+      "metadata": null,
+      "stream": {
+       "timeToFirstChunkMs": 666.363,
+       "timeToFirstTokenMs": 667.312,
+       "chunks": 19,
+       "end": "completed",
+       "finishReason": "end_turn"
+      }
+     },
+     "endedAt": "2026-12-02T07:48:06.071Z",
+     "outputPayload": {
+      "contentType": "json",
+      "value": {
+       "id": "msg_011ChcXjBbLzgy5HwKDYjBTd",
+       "container": null,
+       "content": [
+        {
+         "citations": null,
+         "text": "Hi Mia, reservation ZFA04Y (SFO to JFK, flight HAT170 on May 16, 2024) is cancelled. Because it includes insurance, the health reason qualifies. Feel better soon.",
+         "type": "text"
+        }
+       ],
+       "diagnostics": null,
+       "model": "claude-haiku-5-5",
+       "role": "assistant",
+       "stop_details": null,
+       "stop_reason": "end_turn",
+       "stop_sequence": null,
+       "type": "message",
+       "usage": {
+        "cache_creation": {
+         "ephemeral_1h_input_tokens": 0,
+         "ephemeral_5m_input_tokens": 0
+        },
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "inference_geo": "global",
+        "input_tokens": 1230,
+        "output_tokens": 75,
+        "output_tokens_details": {
+         "thinking_tokens": 0
+        },
+        "server_tool_use": null,
+        "service_tier": "standard",
+        "speed": "standard"
+       }
+      },
+      "redactionState": "full",
+      "byteLength": 746
+     },
+     "usage": {
+      "inputTokens": 1230,
+      "outputTokens": 75,
+      "cacheReadInputTokens": 0,
+      "cacheCreationInputTokens": 0,
+      "totalTokens": 1305
+     }
+    }
+   ]
+  }
+ ]
+}

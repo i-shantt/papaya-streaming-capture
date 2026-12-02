@@ -1,0 +1,3497 @@
+From d1cfed302b4fbd3136c7b9c21c29f3f27009b218 Mon Sep 17 00:00:00 2001
+From: i-shantt <164677846+i-shantt@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 00:59:38 -0800
+Subject: [PATCH 1/4] Add streaming capture edge cases and SSE fixtures
+
+- Edge-case list (scripts/fixtures/streaming/edge-cases.json) written ahead
+  of the implementation; both SDK test suites must have a passing test for
+  every case.
+- Shared fixtures for both SDKs: live OpenAI chat recordings from the
+  openai-python test suite, anthropic-sdk-python stream fixtures, live
+  claude-haiku-5-5 recordings, and hand-written streams in the documented
+  formats for the Responses API, Gemini and Bedrock.
+- Each stream has its non-streamed equivalent next to it, which is what the
+  captured span is compared against. derive_expected.py regenerates the
+  equivalents derived with the SDKs' own accumulators; the README lists
+  which ones were written by hand.
+- Mark the SSE fixtures -whitespace, so git diff and git apply do not flag
+  the trailing whitespace that recorded streams contain.
+---
+ .gitattributes                                |   1 +
+ scripts/fixtures/streaming/README.md          |  27 ++
+ .../anthropic/haiku-5-5-maxtok.response.json  |  34 ++
+ .../streaming/anthropic/haiku-5-5-maxtok.sse  |  18 +
+ .../anthropic/haiku-5-5-text.response.json    |  29 ++
+ .../streaming/anthropic/haiku-5-5-text.sse    |  90 ++++
+ .../haiku-5-5-thinking.response.json          |  34 ++
+ .../anthropic/haiku-5-5-thinking.sse          | 177 +++++++
+ .../anthropic/haiku-5-5-tools.response.json   |  48 ++
+ .../streaming/anthropic/haiku-5-5-tools.sse   |  66 +++
+ .../anthropic/sdk-basic.response.json         |  17 +
+ .../streaming/anthropic/sdk-basic.sse         |  26 +
+ .../anthropic/sdk-citations.response.json     |  33 ++
+ .../streaming/anthropic/sdk-citations.sse     |  23 +
+ .../sdk-incomplete-partial-json.response.json |  34 ++
+ .../anthropic/sdk-incomplete-partial-json.sse |  47 ++
+ .../sdk-message-delta-fields.response.json    |  35 ++
+ .../anthropic/sdk-message-delta-fields.sse    |  17 +
+ ...-message-delta-omitted-usage.response.json |  24 +
+ .../sdk-message-delta-omitted-usage.sse       |  17 +
+ .../anthropic/sdk-refusal.response.json       |  22 +
+ .../streaming/anthropic/sdk-refusal.sse       |  14 +
+ .../sdk-server-tool-use.response.json         |  68 +++
+ .../anthropic/sdk-server-tool-use.sse         |  56 +++
+ .../sdk-tool-use-invalid-json.response.json   |  29 ++
+ .../anthropic/sdk-tool-use-invalid-json.sse   |  44 ++
+ .../anthropic/sdk-tool-use.response.json      |  31 ++
+ .../streaming/anthropic/sdk-tool-use.sse      |  44 ++
+ .../sdk-unknown-events.response.json          |  17 +
+ .../anthropic/sdk-unknown-events.sse          |  42 ++
+ .../bedrock/converse-tool-use.events.json     |  93 ++++
+ .../bedrock/converse-tool-use.response.json   |  32 ++
+ .../bedrock/invoke-anthropic.events.json      |  44 ++
+ .../bedrock/invoke-anthropic.response.json    |  18 +
+ scripts/fixtures/streaming/derive_expected.py |  75 +++
+ scripts/fixtures/streaming/edge-cases.json    | 443 ++++++++++++++++++
+ .../function-call-signature.response.json     |  46 ++
+ .../gemini/function-call-signature.sse        |  10 +
+ .../gemini/function-calls.response.json       |  40 ++
+ .../streaming/gemini/function-calls.sse       |   4 +
+ .../gemini/text-thoughts.response.json        |  29 ++
+ .../streaming/gemini/text-thoughts.sse        |   8 +
+ .../openai-chat/finish-length.response.json   |  25 +
+ .../streaming/openai-chat/finish-length.sse   |  10 +
+ .../openai-chat/logprobs.response.json        |  47 ++
+ .../streaming/openai-chat/logprobs.sse        |  12 +
+ .../multiple-choices.response.json            |  41 ++
+ .../openai-chat/multiple-choices.sse          | 100 ++++
+ .../parallel-tool-calls.response.json         |  42 ++
+ .../openai-chat/parallel-tool-calls.sse       |  52 ++
+ .../openai-chat/refusal.response.json         |  25 +
+ .../streaming/openai-chat/refusal.sse         |  28 ++
+ .../streaming/openai-chat/text.response.json  |  25 +
+ .../fixtures/streaming/openai-chat/text.sse   |  68 +++
+ .../openai-chat/tool-call.response.json       |  34 ++
+ .../streaming/openai-chat/tool-call.sse       |  36 ++
+ .../function-call.response.json               |  71 +++
+ .../openai-responses/function-call.sse        |  36 ++
+ .../openai-responses/incomplete.response.json |  60 +++
+ .../streaming/openai-responses/incomplete.sse |  21 +
+ .../openai-responses/text.response.json       |  58 +++
+ .../streaming/openai-responses/text.sse       |  39 ++
+ .../openai-responses/truncated.expected.json  |  79 ++++
+ .../streaming/openai-responses/truncated.sse  |  42 ++
+ 64 files changed, 2957 insertions(+)
+ create mode 100644 .gitattributes
+ create mode 100644 scripts/fixtures/streaming/README.md
+ create mode 100644 scripts/fixtures/streaming/anthropic/haiku-5-5-maxtok.response.json
+ create mode 100644 scripts/fixtures/streaming/anthropic/haiku-5-5-maxtok.sse
+ create mode 100644 scripts/fixtures/streaming/anthropic/haiku-5-5-text.response.json
+ create mode 100644 scripts/fixtures/streaming/anthropic/haiku-5-5-text.sse
+ create mode 100644 scripts/fixtures/streaming/anthropic/haiku-5-5-thinking.response.json
+ create mode 100644 scripts/fixtures/streaming/anthropic/haiku-5-5-thinking.sse
+ create mode 100644 scripts/fixtures/streaming/anthropic/haiku-5-5-tools.response.json
+ create mode 100644 scripts/fixtures/streaming/anthropic/haiku-5-5-tools.sse
+ create mode 100644 scripts/fixtures/streaming/anthropic/sdk-basic.response.json
+ create mode 100644 scripts/fixtures/streaming/anthropic/sdk-basic.sse
+ create mode 100644 scripts/fixtures/streaming/anthropic/sdk-citations.response.json
+ create mode 100644 scripts/fixtures/streaming/anthropic/sdk-citations.sse
+ create mode 100644 scripts/fixtures/streaming/anthropic/sdk-incomplete-partial-json.response.json
+ create mode 100644 scripts/fixtures/streaming/anthropic/sdk-incomplete-partial-json.sse
+ create mode 100644 scripts/fixtures/streaming/anthropic/sdk-message-delta-fields.response.json
+ create mode 100644 scripts/fixtures/streaming/anthropic/sdk-message-delta-fields.sse
+ create mode 100644 scripts/fixtures/streaming/anthropic/sdk-message-delta-omitted-usage.response.json
+ create mode 100644 scripts/fixtures/streaming/anthropic/sdk-message-delta-omitted-usage.sse
+ create mode 100644 scripts/fixtures/streaming/anthropic/sdk-refusal.response.json
+ create mode 100644 scripts/fixtures/streaming/anthropic/sdk-refusal.sse
+ create mode 100644 scripts/fixtures/streaming/anthropic/sdk-server-tool-use.response.json
+ create mode 100644 scripts/fixtures/streaming/anthropic/sdk-server-tool-use.sse
+ create mode 100644 scripts/fixtures/streaming/anthropic/sdk-tool-use-invalid-json.response.json
+ create mode 100644 scripts/fixtures/streaming/anthropic/sdk-tool-use-invalid-json.sse
+ create mode 100644 scripts/fixtures/streaming/anthropic/sdk-tool-use.response.json
+ create mode 100644 scripts/fixtures/streaming/anthropic/sdk-tool-use.sse
+ create mode 100644 scripts/fixtures/streaming/anthropic/sdk-unknown-events.response.json
+ create mode 100644 scripts/fixtures/streaming/anthropic/sdk-unknown-events.sse
+ create mode 100644 scripts/fixtures/streaming/bedrock/converse-tool-use.events.json
+ create mode 100644 scripts/fixtures/streaming/bedrock/converse-tool-use.response.json
+ create mode 100644 scripts/fixtures/streaming/bedrock/invoke-anthropic.events.json
+ create mode 100644 scripts/fixtures/streaming/bedrock/invoke-anthropic.response.json
+ create mode 100644 scripts/fixtures/streaming/derive_expected.py
+ create mode 100644 scripts/fixtures/streaming/edge-cases.json
+ create mode 100644 scripts/fixtures/streaming/gemini/function-call-signature.response.json
+ create mode 100644 scripts/fixtures/streaming/gemini/function-call-signature.sse
+ create mode 100644 scripts/fixtures/streaming/gemini/function-calls.response.json
+ create mode 100644 scripts/fixtures/streaming/gemini/function-calls.sse
+ create mode 100644 scripts/fixtures/streaming/gemini/text-thoughts.response.json
+ create mode 100644 scripts/fixtures/streaming/gemini/text-thoughts.sse
+ create mode 100644 scripts/fixtures/streaming/openai-chat/finish-length.response.json
+ create mode 100644 scripts/fixtures/streaming/openai-chat/finish-length.sse
+ create mode 100644 scripts/fixtures/streaming/openai-chat/logprobs.response.json
+ create mode 100644 scripts/fixtures/streaming/openai-chat/logprobs.sse
+ create mode 100644 scripts/fixtures/streaming/openai-chat/multiple-choices.response.json
+ create mode 100644 scripts/fixtures/streaming/openai-chat/multiple-choices.sse
+ create mode 100644 scripts/fixtures/streaming/openai-chat/parallel-tool-calls.response.json
+ create mode 100644 scripts/fixtures/streaming/openai-chat/parallel-tool-calls.sse
+ create mode 100644 scripts/fixtures/streaming/openai-chat/refusal.response.json
+ create mode 100644 scripts/fixtures/streaming/openai-chat/refusal.sse
+ create mode 100644 scripts/fixtures/streaming/openai-chat/text.response.json
+ create mode 100644 scripts/fixtures/streaming/openai-chat/text.sse
+ create mode 100644 scripts/fixtures/streaming/openai-chat/tool-call.response.json
+ create mode 100644 scripts/fixtures/streaming/openai-chat/tool-call.sse
+ create mode 100644 scripts/fixtures/streaming/openai-responses/function-call.response.json
+ create mode 100644 scripts/fixtures/streaming/openai-responses/function-call.sse
+ create mode 100644 scripts/fixtures/streaming/openai-responses/incomplete.response.json
+ create mode 100644 scripts/fixtures/streaming/openai-responses/incomplete.sse
+ create mode 100644 scripts/fixtures/streaming/openai-responses/text.response.json
+ create mode 100644 scripts/fixtures/streaming/openai-responses/text.sse
+ create mode 100644 scripts/fixtures/streaming/openai-responses/truncated.expected.json
+ create mode 100644 scripts/fixtures/streaming/openai-responses/truncated.sse
+
+diff --git a/.gitattributes b/.gitattributes
+new file mode 100644
+index 0000000..69cfd4e
+--- /dev/null
++++ b/.gitattributes
+@@ -0,0 +1 @@
++scripts/fixtures/streaming/**/*.sse -whitespace
+diff --git a/scripts/fixtures/streaming/README.md b/scripts/fixtures/streaming/README.md
+new file mode 100644
+index 0000000..a484572
+--- /dev/null
++++ b/scripts/fixtures/streaming/README.md
+@@ -0,0 +1,27 @@
++# Streaming capture fixtures
++
++Shared by the TypeScript (`test/streaming.test.ts`) and Python
++(`packages/papaya-ai-python/tests/test_streaming.py`) suites. Each `*.response.json`
++is the non-streamed equivalent of the stream next to it; the tests check that the
++span recorded for the stream matches the span recorded for that non-streamed
++response, after dropping `null` fields.
++
++| Directory | Source |
++|---|---|
++| `openai-chat/*.sse` | Live OpenAI recordings from the `openai-python` test suite (`.inline-snapshot/external`, Apache-2.0). Expected outputs were derived with `openai.lib.streaming.chat.ChatCompletionStreamState`; the stream-only `tool_calls[].index` is dropped. |
++| `anthropic/sdk-*.sse` | Fixtures from the `anthropic-sdk-python` test suite (`tests/lib/streaming/fixtures`, Apache-2.0). Expected outputs were derived with the SDK's `accumulate_event`; `sdk-unknown-events` and `sdk-tool-use-invalid-json` (where that helper raises) were derived by hand. |
++| `anthropic/haiku-5-5-*.sse` | Live `claude-haiku-5-5` recordings (raw SSE via curl, 2026-12-01): text, parallel tool use, summarized thinking, and a `max_tokens` cut inside a tool call. Expected outputs were derived with `accumulate_event`. |
++| `openai-responses/`, `gemini/`, `bedrock/` | Hand-written to the providers' documented wire formats (no keys were available for live recordings). Bedrock streams are stored as event lists and encoded into `application/vnd.amazon.eventstream` frames by the tests. |
++| `openai-responses/truncated.*` | Hand-written. The stream stops before any terminal event, so there is no non-streamed equivalent; `truncated.expected.json` is the output the span must hold (the in-progress response with the items rebuilt from the deltas). |
++
++`derive_expected.py` regenerates every derived expectation above with the SDKs'
++own accumulators (`python scripts/fixtures/streaming/derive_expected.py`); it
++leaves the hand-written files alone.
++
++Hand-written expectations, in short: everything under `openai-responses/`,
++`gemini/` and `bedrock/`, plus `anthropic/sdk-unknown-events` and
++`anthropic/sdk-tool-use-invalid-json`. For those, the tests are only as good as
++the reading of the provider's documented format that went into them.
++
++`edge-cases.json` is the edge-case list the implementation was written against.
++Each suite counts a case as covered only after a test exercising it has passed.
+diff --git a/scripts/fixtures/streaming/anthropic/haiku-5-5-maxtok.response.json b/scripts/fixtures/streaming/anthropic/haiku-5-5-maxtok.response.json
+new file mode 100644
+index 0000000..d1d8798
+--- /dev/null
++++ b/scripts/fixtures/streaming/anthropic/haiku-5-5-maxtok.response.json
+@@ -0,0 +1,34 @@
++{
++  "id": "msg_011ChcVJyUSWqvW1M1ey3Fnz",
++  "content": [
++    {
++      "id": "toolu_016pc15TJoxYMMcnrVhKnm1Z",
++      "caller": {
++        "type": "direct"
++      },
++      "input": {},
++      "name": "write_note",
++      "type": "tool_use"
++    }
++  ],
++  "model": "claude-haiku-5-5",
++  "role": "assistant",
++  "stop_reason": "max_tokens",
++  "type": "message",
++  "usage": {
++    "cache_creation": {
++      "ephemeral_1h_input_tokens": 0,
++      "ephemeral_5m_input_tokens": 0
++    },
++    "cache_creation_input_tokens": 0,
++    "cache_read_input_tokens": 0,
++    "inference_geo": "global",
++    "input_tokens": 411,
++    "output_tokens": 60,
++    "output_tokens_details": {
++      "thinking_tokens": 0
++    },
++    "service_tier": "standard",
++    "speed": "standard"
++  }
++}
+diff --git a/scripts/fixtures/streaming/anthropic/haiku-5-5-maxtok.sse b/scripts/fixtures/streaming/anthropic/haiku-5-5-maxtok.sse
+new file mode 100644
+index 0000000..9e57e21
+--- /dev/null
++++ b/scripts/fixtures/streaming/anthropic/haiku-5-5-maxtok.sse
+@@ -0,0 +1,18 @@
++event: message_start
++data: {"type":"message_start","message":{"model":"claude-haiku-5-5","id":"msg_011ChcVJyUSWqvW1M1ey3Fnz","type":"message","role":"assistant","content":[],"container":null,"stop_reason":null,"stop_sequence":null,"stop_details":null,"usage":{"input_tokens":411,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"output_tokens":16,"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null}      }
++
++event: content_block_start
++data: {"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"toolu_016pc15TJoxYMMcnrVhKnm1Z","name":"write_note","input":{},"caller":{"type":"direct"}}          }
++
++event: ping
++data: {"type": "ping"}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":""}  }
++
++event: message_delta
++data: {"type":"message_delta","delta":{"stop_reason":"max_tokens","stop_sequence":null,"stop_details":null,"container":null},"usage":{"input_tokens":411,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":60,"output_tokens_details":{"thinking_tokens":0}}               }
++
++event: message_stop
++data: {"type":"message_stop"         }
++
+diff --git a/scripts/fixtures/streaming/anthropic/haiku-5-5-text.response.json b/scripts/fixtures/streaming/anthropic/haiku-5-5-text.response.json
+new file mode 100644
+index 0000000..47ace3b
+--- /dev/null
++++ b/scripts/fixtures/streaming/anthropic/haiku-5-5-text.response.json
+@@ -0,0 +1,29 @@
++{
++  "id": "msg_011ChcVJpL1eLzFWsUhLKUtK",
++  "content": [
++    {
++      "text": "Airlines overbook flights because a portion of ticketed passengers typically don't show up, due to cancellations, missed connections, or last-minute changes. By selling a few more seats than the aircraft holds, airlines aim to fill planes fully and avoid flying with empty seats, which increases revenue.",
++      "type": "text"
++    }
++  ],
++  "model": "claude-haiku-5-5",
++  "role": "assistant",
++  "stop_reason": "end_turn",
++  "type": "message",
++  "usage": {
++    "cache_creation": {
++      "ephemeral_1h_input_tokens": 0,
++      "ephemeral_5m_input_tokens": 0
++    },
++    "cache_creation_input_tokens": 0,
++    "cache_read_input_tokens": 0,
++    "inference_geo": "global",
++    "input_tokens": 26,
++    "output_tokens": 98,
++    "output_tokens_details": {
++      "thinking_tokens": 0
++    },
++    "service_tier": "standard",
++    "speed": "standard"
++  }
++}
+diff --git a/scripts/fixtures/streaming/anthropic/haiku-5-5-text.sse b/scripts/fixtures/streaming/anthropic/haiku-5-5-text.sse
+new file mode 100644
+index 0000000..0562aeb
+--- /dev/null
++++ b/scripts/fixtures/streaming/anthropic/haiku-5-5-text.sse
+@@ -0,0 +1,90 @@
++event: message_start
++data: {"type":"message_start","message":{"model":"claude-haiku-5-5","id":"msg_011ChcVJpL1eLzFWsUhLKUtK","type":"message","role":"assistant","content":[],"container":null,"stop_reason":null,"stop_sequence":null,"stop_details":null,"usage":{"input_tokens":26,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"output_tokens":8,"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null}          }
++
++event: content_block_start
++data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}   }
++
++event: ping
++data: {"type": "ping"}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Airlines overbook fl"}        }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"ights because a"}       }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":" port"}   }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"ion of "}          }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"ticketed"}  }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":" passengers typ"}        }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"ically don"}         }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"'t show up, due"}          }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":" to cancellations, miss"}             }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"ed conn"}        }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"ections, or last"} }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"-minute changes. By sel"}       }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"ling a"}  }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":" few"}         }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":" more seats than the a"}        }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"ircraft hol"}             }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"ds, airlines a"} }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"im to fill plan"}              }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"es f"}    }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"ully and av"}       }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"oid fl"}  }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"ying with"}             }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":" empty seats, which incre"}              }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"ases revenue."}            }
++
++event: content_block_stop
++data: {"type":"content_block_stop","index":0 }
++
++event: message_delta
++data: {"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null,"stop_details":null,"container":null},"usage":{"input_tokens":26,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":98,"output_tokens_details":{"thinking_tokens":0}} }
++
++event: message_stop
++data: {"type":"message_stop"              }
++
+diff --git a/scripts/fixtures/streaming/anthropic/haiku-5-5-thinking.response.json b/scripts/fixtures/streaming/anthropic/haiku-5-5-thinking.response.json
+new file mode 100644
+index 0000000..43e1a0b
+--- /dev/null
++++ b/scripts/fixtures/streaming/anthropic/haiku-5-5-thinking.response.json
+@@ -0,0 +1,34 @@
++{
++  "id": "msg_011ChcVL5nUczsxe6mvMRK7T",
++  "content": [
++    {
++      "signature": "CAQSxwoKEAgUGAI4AUIIdGhpbmtpbmcSDKIh0IqTYITzmI98WRoMHX7qSWjg49CI3XOVIjDvpC76xfp5zMXiknsU8OZ8tl/tBxxqQk9jorhODu02kYKi+gOQaz+SkYKDQBvu+/Eq5AmP18JnzDShJE0Ss2/8QmRUJINLfxvbEevxK+TWOzfB6pk7nnrrdwp8j11pG4qUu2Snqkk9bJhj2SFFPVX2DIXiWya1s+OjhzLQla3kXeC+WSfhI7Sh0stxPCorgNmK4aL6aCLE9IJ1UAbojUOa6lTSfvLUvK9lJPQfIqClDXZ2am0j0UEe/I1vu7dNBQljVkpiAhSgNzCZIv+p+XOAFtxcJhjJ+kLeohKi2aaC0TqyjlRjk4Ii1vD2Fd/F1QLSVQH+jcPpaicixxAY+NND+6Z/uiT1dd2CxVIG2ur5SMReziz4wgPzEBcca7NQ7k5iCuWTB67QvbUZ3YAEflerMTLmpCnGRtP1n/xDirTtycMTDvxEUpbfEV4X7gN5whzNs8uLAMjeCRjaArhLiUR0vLIGMfL55VY9CHKgkfeK7SXxofz0Stl+s82no3QdiO5H3EMzMybD2m06F8GTsoEfMMFyc6z4dsXCRorqOqxp0jREcTeoREEAKLeVv6sXkf6lDEeH4IOqa041gZYT/PvMXBo6Z9JCzMLxaaH9yibuo04eGDLrESI3V29xmvc+4aSxBw4pOKwnd5bA8dWVrqlB6k/D9KS+L6M+I1R73ysbNlwb50V430MxDuEbqsD+4Y0MKF0DuUYab8cxgX705WMike0WOEaWQVTd07CsNciPVHBEpy1KHdaPQErIfQHPC8WJc4mZI2Ux1XZkMTeG5ud8F8Ke3RoHK93lkwica6tHkv96UUyIQLokpuEbPDYGDndON0W5EcC2izhydbV+RCni31hMXvMdiA6VKwrWrcOEvtNqDmQ7p+Rjgorx2vwAlG0mb+pyKtqFmkKdBFpocSTzDnE8/JrfTUP0CSCn/w8hS8HlGpSQejuAPy9ny70ysoQkrHDhOQsIdFBUnGVZA0I1mEz7yhdcTyX/SgLh0Ordw17XjVLDLJY6VuYXDMW7vkTI0BF13KmrCp0etDaxb+pvF0/BJ+RYrTwGIZpfStvAuEXr1m5Tq1iyGf6C81bmcAS3R/yMtQZuNrKgus2+ciVe7GcXLwKzjoixsoPUoptleJPLS5Rwvc/EKIjR/y+3inxfHHFUUeYwcW4ifVVZ9LKEfOcXoneOlAr2UE8JDVB2D/T7brftHK/Gg+ir56kXQCYpsZLHW2MaScq665RzZXhUkAnZUlwy9AKIyV5XO2xIuxDROtS3SMyGzZet/iqpTDAPQnPZ7WRlx5C/wzmhL/VqI0/tELs/yTnoqg75OMXOg6KqzLnPUY/DgmpSDRBq+yiq1E9Lqt1ZhNHh23WWE/+TKBFRlII1J1Mgee1+EQzrQMe3qJewGPpDpbiVr7VOv5G0fEp4pTqtaXWDMykl2czI4Kana0JnQvx9CcaHU0aiRzj9xz184LJj0tKZd2UefjsKPlECHP8VXdRmuAyavARmgEw0EuxdJRAQaeeLj0oXZSz2eG+E8HsHuiPANNXsw/h7nw3/eEX3NdqEoWljiezeiiOux/7X8rAGsLjnaGpGFc4cS7IWfFauvaPiO8pcGkm5JX8cjxowWWV/L/K8R+01ZyZWUAK1aKyaP1IR/vmk8TO+mjj0mphmunsdnV0XiyqYFYDMx33hOE0wW9RJ248aD8sCRDFZpzLHNDDrar5D/irzihdnNyuT3woe9VwLowWHYEwiNFhGGAE=",
++      "thinking": "I'm converting the 22:40 UTC-7 departure to UTC, which lands at 05:40 the next day. Adding the 13h05m flight gives 18:45 UTC, and shifting that to UTC+9 pushes it to 03:45 the following day. I'm checking whether the arrival date should be two days after departure.\n\nI'm checking the elapsed time: 22:40 at UTC-7 and 03:45 at UTC+9 the following days come to 13h05m in UTC, which matches the flight length. That confirms the arrival is two calendar days after departure.\n\n",
++      "type": "thinking"
++    },
++    {
++      "text": "Arrives at **03:45 local time, two calendar days after departure (+2 days)**.",
++      "type": "text"
++    }
++  ],
++  "model": "claude-haiku-5-5",
++  "role": "assistant",
++  "stop_reason": "end_turn",
++  "type": "message",
++  "usage": {
++    "cache_creation": {
++      "ephemeral_1h_input_tokens": 0,
++      "ephemeral_5m_input_tokens": 0
++    },
++    "cache_creation_input_tokens": 0,
++    "cache_read_input_tokens": 0,
++    "inference_geo": "global",
++    "input_tokens": 69,
++    "output_tokens": 429,
++    "output_tokens_details": {
++      "thinking_tokens": 398
++    },
++    "service_tier": "standard",
++    "speed": "standard"
++  }
++}
+diff --git a/scripts/fixtures/streaming/anthropic/haiku-5-5-thinking.sse b/scripts/fixtures/streaming/anthropic/haiku-5-5-thinking.sse
+new file mode 100644
+index 0000000..db2b5dd
+--- /dev/null
++++ b/scripts/fixtures/streaming/anthropic/haiku-5-5-thinking.sse
+@@ -0,0 +1,177 @@
++event: message_start
++data: {"type":"message_start","message":{"model":"claude-haiku-5-5","id":"msg_011ChcVL5nUczsxe6mvMRK7T","type":"message","role":"assistant","content":[],"container":null,"stop_reason":null,"stop_sequence":null,"stop_details":null,"usage":{"input_tokens":69,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"output_tokens":5,"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null} }
++
++event: content_block_start
++data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"","signature":""}    }
++
++event: ping
++data: {"type": "ping"}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"I"}         }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"'m conver"}    }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"ting the "}    }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"22:40 UTC-"}       }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"7 departure to"}      }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" UTC, which l"}             }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"ands at"}       }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" 05:40 the next day"}      }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":". Ad"}              }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"ding the"}           }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" 13h05m flight g"}      }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"ives 18:45 UT"}  }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"C, and sh"}          }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"ifting that"}      }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" to UTC+9 p"}            }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"ushes it to "}    }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"03:45 the following"}            }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" day. I'm checking wh"}  }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"ether the arrival date"}        }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" should"} }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" be two"}         }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" days after"}       }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" depart"}       }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"ure."}         }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"\n\n"}           }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"I"}        }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"'"}         }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"m checking the"}       }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" elapsed time: "}  }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"22:40 at"} }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" UTC-7 and"}         }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" 03:45 at UT"}            }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"C+9 the"}    }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" following"}   }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" days"}     }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" come"}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" to"}              }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" 13h05m in UT"}     }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"C, which mat"}          }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"ches the"}            }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" flight length"} }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"."}          }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" That confirms the arrival"}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":" is two calendar days after depart"}          }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"ure."}           }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"\n\n"}            }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"CAQSxwoKEAgUGAI4AUIIdGhpbmtpbmcSDKIh0IqTYITzmI98WRoMHX7qSWjg49CI3XOVIjDvpC76xfp5zMXiknsU8OZ8tl/tBxxqQk9jorhODu02kYKi+gOQaz+SkYKDQBvu+/Eq5AmP18JnzDShJE0Ss2/8QmRUJINLfxvbEevxK+TWOzfB6pk7nnrrdwp8j11pG4qUu2Snqkk9bJhj2SFFPVX2DIXiWya1s+OjhzLQla3kXeC+WSfhI7Sh0stxPCorgNmK4aL6aCLE9IJ1UAbojUOa6lTSfvLUvK9lJPQfIqClDXZ2am0j0UEe/I1vu7dNBQljVkpiAhSgNzCZIv+p+XOAFtxcJhjJ+kLeohKi2aaC0TqyjlRjk4Ii1vD2Fd/F1QLSVQH+jcPpaicixxAY+NND+6Z/uiT1dd2CxVIG2ur5SMReziz4wgPzEBcca7NQ7k5iCuWTB67QvbUZ3YAEflerMTLmpCnGRtP1n/xDirTtycMTDvxEUpbfEV4X7gN5whzNs8uLAMjeCRjaArhLiUR0vLIGMfL55VY9CHKgkfeK7SXxofz0Stl+s82no3QdiO5H3EMzMybD2m06F8GTsoEfMMFyc6z4dsXCRorqOqxp0jREcTeoREEAKLeVv6sXkf6lDEeH4IOqa041gZYT/PvMXBo6Z9JCzMLxaaH9yibuo04eGDLrESI3V29xmvc+4aSxBw4pOKwnd5bA8dWVrqlB6k/D9KS+L6M+I1R73ysbNlwb50V430MxDuEbqsD+4Y0MKF0DuUYab8cxgX705WMike0WOEaWQVTd07CsNciPVHBEpy1KHdaPQErIfQHPC8WJc4mZI2Ux1XZkMTeG5ud8F8Ke3RoHK93lkwica6tHkv96UUyIQLokpuEbPDYGDndON0W5EcC2izhydbV+RCni31hMXvMdiA6VKwrWrcOEvtNqDmQ7p+Rjgorx2vwAlG0mb+pyKtqFmkKdBFpocSTzDnE8/JrfTUP0CSCn/w8hS8HlGpSQejuAPy9ny70ysoQkrHDhOQsIdFBUnGVZA0I1mEz7yhdcTyX/SgLh0Ordw17XjVLDLJY6VuYXDMW7vkTI0BF13KmrCp0etDaxb+pvF0/BJ+RYrTwGIZpfStvAuEXr1m5Tq1iyGf6C81bmcAS3R/yMtQZuNrKgus2+ciVe7GcXLwKzjoixsoPUoptleJPLS5Rwvc/EKIjR/y+3inxfHHFUUeYwcW4ifVVZ9LKEfOcXoneOlAr2UE8JDVB2D/T7brftHK/Gg+ir56kXQCYpsZLHW2MaScq665RzZXhUkAnZUlwy9AKIyV5XO2xIuxDROtS3SMyGzZet/iqpTDAPQnPZ7WRlx5C/wzmhL/VqI0/tELs/yTnoqg75OMXOg6KqzLnPUY/DgmpSDRBq+yiq1E9Lqt1ZhNHh23WWE/+TKBFRlII1J1Mgee1+EQzrQMe3qJewGPpDpbiVr7VOv5G0fEp4pTqtaXWDMykl2czI4Kana0JnQvx9CcaHU0aiRzj9xz184LJj0tKZd2UefjsKPlECHP8VXdRmuAyavARmgEw0EuxdJRAQaeeLj0oXZSz2eG+E8HsHuiPANNXsw/h7nw3/eEX3NdqEoWljiezeiiOux/7X8rAGsLjnaGpGFc4cS7IWfFauvaPiO8pcGkm5JX8cjxowWWV/L/K8R+01ZyZWUAK1aKyaP1IR/vmk8TO+mjj0mphmunsdnV0XiyqYFYDMx33hOE0wW9RJ248aD8sCRDFZpzLHNDDrar5D/irzihdnNyuT3woe9VwLowWHYEwiNFhGGAE="} }
++
++event: content_block_stop
++data: {"type":"content_block_stop","index":0}
++
++event: content_block_start
++data: {"type":"content_block_start","index":1,"content_block":{"type":"text","text":""}             }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"Arrives at **"}               }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"03:45 local time, two"}   }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":" calendar days after departure ("}              }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"+2 days)**."}       }
++
++event: content_block_stop
++data: {"type":"content_block_stop","index":1    }
++
++event: message_delta
++data: {"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null,"stop_details":null,"container":null},"usage":{"input_tokens":69,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":429,"output_tokens_details":{"thinking_tokens":398}}    }
++
++event: message_stop
++data: {"type":"message_stop"       }
++
+diff --git a/scripts/fixtures/streaming/anthropic/haiku-5-5-tools.response.json b/scripts/fixtures/streaming/anthropic/haiku-5-5-tools.response.json
+new file mode 100644
+index 0000000..5e901be
+--- /dev/null
++++ b/scripts/fixtures/streaming/anthropic/haiku-5-5-tools.response.json
+@@ -0,0 +1,48 @@
++{
++  "id": "msg_011ChcVJuyLZjos8n3qzva88",
++  "content": [
++    {
++      "id": "toolu_01RJfBBm8xck8WSFd4TspQrP",
++      "caller": {
++        "type": "direct"
++      },
++      "input": {
++        "reservation_id": "ZFA04Y"
++      },
++      "name": "get_reservation",
++      "type": "tool_use"
++    },
++    {
++      "id": "toolu_01QAP7ttzVxz5kdSyU9kLu4V",
++      "caller": {
++        "type": "direct"
++      },
++      "input": {
++        "flight_number": "HAT170",
++        "date": "2024-05-16"
++      },
++      "name": "get_flight_status",
++      "type": "tool_use"
++    }
++  ],
++  "model": "claude-haiku-5-5",
++  "role": "assistant",
++  "stop_reason": "tool_use",
++  "type": "message",
++  "usage": {
++    "cache_creation": {
++      "ephemeral_1h_input_tokens": 0,
++      "ephemeral_5m_input_tokens": 0
++    },
++    "cache_creation_input_tokens": 0,
++    "cache_read_input_tokens": 0,
++    "inference_geo": "global",
++    "input_tokens": 543,
++    "output_tokens": 138,
++    "output_tokens_details": {
++      "thinking_tokens": 0
++    },
++    "service_tier": "standard",
++    "speed": "standard"
++  }
++}
+diff --git a/scripts/fixtures/streaming/anthropic/haiku-5-5-tools.sse b/scripts/fixtures/streaming/anthropic/haiku-5-5-tools.sse
+new file mode 100644
+index 0000000..2996965
+--- /dev/null
++++ b/scripts/fixtures/streaming/anthropic/haiku-5-5-tools.sse
+@@ -0,0 +1,66 @@
++event: message_start
++data: {"type":"message_start","message":{"model":"claude-haiku-5-5","id":"msg_011ChcVJuyLZjos8n3qzva88","type":"message","role":"assistant","content":[],"container":null,"stop_reason":null,"stop_sequence":null,"stop_details":null,"usage":{"input_tokens":543,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"output_tokens":24,"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null}              }
++
++event: content_block_start
++data: {"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"toolu_01RJfBBm8xck8WSFd4TspQrP","name":"get_reservation","input":{},"caller":{"type":"direct"}}            }
++
++event: ping
++data: {"type": "ping"}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":""} }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\"reser"}      }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"vation_"}         }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"id\": \"Z"}             }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"FA04Y\"}"}            }
++
++event: content_block_stop
++data: {"type":"content_block_stop","index":0 }
++
++event: content_block_start
++data: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_01QAP7ttzVxz5kdSyU9kLu4V","name":"get_flight_status","input":{},"caller":{"type":"direct"}} }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":""}               }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"fligh"}     }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"t_numbe"}        }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"r\": \"HA"}            }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"T170\""}     }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":", \"date"} }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\": \"202"}        }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"4-05-16"}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\"}"}         }
++
++event: content_block_stop
++data: {"type":"content_block_stop","index":1        }
++
++event: message_delta
++data: {"type":"message_delta","delta":{"stop_reason":"tool_use","stop_sequence":null,"stop_details":null,"container":null},"usage":{"input_tokens":543,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":138,"output_tokens_details":{"thinking_tokens":0}} }
++
++event: message_stop
++data: {"type":"message_stop"           }
++
+diff --git a/scripts/fixtures/streaming/anthropic/sdk-basic.response.json b/scripts/fixtures/streaming/anthropic/sdk-basic.response.json
+new file mode 100644
+index 0000000..dc1eeea
+--- /dev/null
++++ b/scripts/fixtures/streaming/anthropic/sdk-basic.response.json
+@@ -0,0 +1,17 @@
++{
++  "id": "msg_4QpJur2dWWDjF6C758FbBw5vm12BaVipnK",
++  "content": [
++    {
++      "text": "Hello there!",
++      "type": "text"
++    }
++  ],
++  "model": "claude-3-opus-latest",
++  "role": "assistant",
++  "stop_reason": "end_turn",
++  "type": "message",
++  "usage": {
++    "input_tokens": 11,
++    "output_tokens": 6
++  }
++}
+diff --git a/scripts/fixtures/streaming/anthropic/sdk-basic.sse b/scripts/fixtures/streaming/anthropic/sdk-basic.sse
+new file mode 100644
+index 0000000..94e31d0
+--- /dev/null
++++ b/scripts/fixtures/streaming/anthropic/sdk-basic.sse
+@@ -0,0 +1,26 @@
++event: message_start
++data: {"type":"message_start","message":{"id":"msg_4QpJur2dWWDjF6C758FbBw5vm12BaVipnK","type":"message","role":"assistant","content":[],"model":"claude-3-opus-latest","stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":11,"output_tokens":1}}}
++
++event: content_block_start
++data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
++
++event: ping
++data: {"type": "ping"}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hello"}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":" there"}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"!"}}
++
++event: content_block_stop
++data: {"type":"content_block_stop","index":0}
++
++event: message_delta
++data: {"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null},"usage":{"output_tokens":6}}
++
++event: message_stop
++data: {"type":"message_stop"}
+\ No newline at end of file
+diff --git a/scripts/fixtures/streaming/anthropic/sdk-citations.response.json b/scripts/fixtures/streaming/anthropic/sdk-citations.response.json
+new file mode 100644
+index 0000000..bd801cd
+--- /dev/null
++++ b/scripts/fixtures/streaming/anthropic/sdk-citations.response.json
+@@ -0,0 +1,33 @@
++{
++  "id": "msg_01CitationsTestMessage1234567",
++  "content": [
++    {
++      "citations": [
++        {
++          "cited_text": "The sky is blue. ",
++          "encrypted_index": "fake_encrypted_index_1",
++          "title": "Sky",
++          "type": "web_search_result_location",
++          "url": "https://example.com/sky"
++        },
++        {
++          "cited_text": "Grass is green. ",
++          "encrypted_index": "fake_encrypted_index_2",
++          "title": "Grass",
++          "type": "web_search_result_location",
++          "url": "https://example.com/grass"
++        }
++      ],
++      "text": "The sky is blue and grass is green.",
++      "type": "text"
++    }
++  ],
++  "model": "claude-sonnet-5-5",
++  "role": "assistant",
++  "stop_reason": "end_turn",
++  "type": "message",
++  "usage": {
++    "input_tokens": 20,
++    "output_tokens": 12
++  }
++}
+diff --git a/scripts/fixtures/streaming/anthropic/sdk-citations.sse b/scripts/fixtures/streaming/anthropic/sdk-citations.sse
+new file mode 100644
+index 0000000..acf2522
+--- /dev/null
++++ b/scripts/fixtures/streaming/anthropic/sdk-citations.sse
+@@ -0,0 +1,23 @@
++event: message_start
++data: {"type":"message_start","message":{"id":"msg_01CitationsTestMessage1234567","type":"message","role":"assistant","content":[],"model":"claude-sonnet-5-5","stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":20,"output_tokens":1}}}
++
++event: content_block_start
++data: {"type":"content_block_start","index":0,"content_block":{"citations":[],"type":"text","text":""}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"citations_delta","citation":{"type":"web_search_result_location","cited_text":"The sky is blue. ","url":"https://example.com/sky","title":"Sky","encrypted_index":"fake_encrypted_index_1"}}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"citations_delta","citation":{"type":"web_search_result_location","cited_text":"Grass is green. ","url":"https://example.com/grass","title":"Grass","encrypted_index":"fake_encrypted_index_2"}}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"The sky is blue and grass is green."}}
++
++event: content_block_stop
++data: {"type":"content_block_stop","index":0}
++
++event: message_delta
++data: {"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null},"usage":{"output_tokens":12}}
++
++event: message_stop
++data: {"type":"message_stop"}
+diff --git a/scripts/fixtures/streaming/anthropic/sdk-incomplete-partial-json.response.json b/scripts/fixtures/streaming/anthropic/sdk-incomplete-partial-json.response.json
+new file mode 100644
+index 0000000..ebf783e
+--- /dev/null
++++ b/scripts/fixtures/streaming/anthropic/sdk-incomplete-partial-json.response.json
+@@ -0,0 +1,34 @@
++{
++  "id": "msg_01UdjYBBipA9omjYhicnevgq",
++  "content": [
++    {
++      "text": "I'll create a comprehensive tax guide for someone with multiple W2s and save it in a file called taxes.txt. Let me do that for you now.",
++      "type": "text"
++    },
++    {
++      "id": "toolu_01EKqbqmZrGRXy18eN7m9kvY",
++      "input": {
++        "filename": "taxes.txt",
++        "lines_of_text": [
++          "# COMPREHENSIVE TAX GUIDE FOR INDIVIDUALS WITH MULTIPLE W-2s",
++          "",
++          "## INTRODUCTION",
++          ""
++        ]
++      },
++      "name": "make_file",
++      "type": "tool_use"
++    }
++  ],
++  "model": "claude-3-7-sonnet-20250219",
++  "role": "assistant",
++  "stop_reason": "max_tokens",
++  "type": "message",
++  "usage": {
++    "cache_creation_input_tokens": 0,
++    "cache_read_input_tokens": 0,
++    "input_tokens": 450,
++    "output_tokens": 124,
++    "service_tier": "standard"
++  }
++}
+diff --git a/scripts/fixtures/streaming/anthropic/sdk-incomplete-partial-json.sse b/scripts/fixtures/streaming/anthropic/sdk-incomplete-partial-json.sse
+new file mode 100644
+index 0000000..86573fe
+--- /dev/null
++++ b/scripts/fixtures/streaming/anthropic/sdk-incomplete-partial-json.sse
+@@ -0,0 +1,47 @@
++event: message_start
++data: {"type":"message_start","message":{"id":"msg_01UdjYBBipA9omjYhicnevgq","type":"message","role":"assistant","model":"claude-3-7-sonnet-20250219","content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":450,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":1,"service_tier":"standard"}}          }
++
++event: content_block_start
++data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}         }
++
++event: ping
++data: {"type": "ping"}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"I"}       }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"'ll create a comprehensive tax guide for"}        }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":" someone with multiple W2s an"}        }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"d save it in a file called taxes.txt. Let"} }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":" me do that for you now."}           }
++
++event: content_block_stop
++data: {"type":"content_block_stop","index":0 }
++
++event: content_block_start
++data: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_01EKqbqmZrGRXy18eN7m9kvY","name":"make_file","input":{}}     }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":""}       }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"filename\": \"taxes.txt"}   }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\", \"lines_of_text\": [\n\"# COMPREHENSIVE TAX GUIDE FOR INDIVIDUALS WITH MULTIPLE W-2s\",\n\"\",\n\"## INTRODUCTION\",\n\"\","}        }
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\n\"Filing taxes"}               }
++
++event: message_delta
++data: {"type":"message_delta","delta":{"stop_reason":"max_tokens","stop_sequence":null},"usage":{"output_tokens":124}    }
++
++event: message_stop
++data: {"type":"message_stop" }
+\ No newline at end of file
+diff --git a/scripts/fixtures/streaming/anthropic/sdk-message-delta-fields.response.json b/scripts/fixtures/streaming/anthropic/sdk-message-delta-fields.response.json
+new file mode 100644
+index 0000000..4a5087d
+--- /dev/null
++++ b/scripts/fixtures/streaming/anthropic/sdk-message-delta-fields.response.json
+@@ -0,0 +1,35 @@
++{
++  "id": "msg_01MessageDeltaFields00000001",
++  "container": {
++    "id": "container_01AbCdEfGh",
++    "expires_at": "2025-01-01T00:00:00Z"
++  },
++  "content": [
++    {
++      "text": "Hello there!",
++      "type": "text"
++    }
++  ],
++  "model": "claude-sonnet-4-5",
++  "role": "assistant",
++  "stop_reason": "end_turn",
++  "type": "message",
++  "usage": {
++    "cache_creation": {
++      "ephemeral_1h_input_tokens": 0,
++      "ephemeral_5m_input_tokens": 10
++    },
++    "cache_creation_input_tokens": 12,
++    "cache_read_input_tokens": 7,
++    "input_tokens": 40,
++    "output_tokens": 8,
++    "output_tokens_details": {
++      "thinking_tokens": 3
++    },
++    "server_tool_use": {
++      "web_fetch_requests": 0,
++      "web_search_requests": 1
++    },
++    "service_tier": "standard"
++  }
++}
+diff --git a/scripts/fixtures/streaming/anthropic/sdk-message-delta-fields.sse b/scripts/fixtures/streaming/anthropic/sdk-message-delta-fields.sse
+new file mode 100644
+index 0000000..3b28f34
+--- /dev/null
++++ b/scripts/fixtures/streaming/anthropic/sdk-message-delta-fields.sse
+@@ -0,0 +1,17 @@
++event: message_start
++data: {"type":"message_start","message":{"id":"msg_01MessageDeltaFields00000001","type":"message","role":"assistant","content":[],"model":"claude-sonnet-4-5","stop_reason":null,"stop_sequence":null,"stop_details":null,"usage":{"input_tokens":25,"cache_creation_input_tokens":10,"cache_read_input_tokens":5,"cache_creation":{"ephemeral_5m_input_tokens":10,"ephemeral_1h_input_tokens":0},"output_tokens":1,"service_tier":"standard"}}}
++
++event: content_block_start
++data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hello there!"}}
++
++event: content_block_stop
++data: {"type":"content_block_stop","index":0}
++
++event: message_delta
++data: {"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null,"stop_details":null,"container":{"id":"container_01AbCdEfGh","expires_at":"2025-01-01T00:00:00Z"}},"usage":{"input_tokens":40,"cache_creation_input_tokens":12,"cache_read_input_tokens":7,"output_tokens":8,"output_tokens_details":{"thinking_tokens":3},"server_tool_use":{"web_search_requests":1,"web_fetch_requests":0}}}
++
++event: message_stop
++data: {"type":"message_stop"}
+diff --git a/scripts/fixtures/streaming/anthropic/sdk-message-delta-omitted-usage.response.json b/scripts/fixtures/streaming/anthropic/sdk-message-delta-omitted-usage.response.json
+new file mode 100644
+index 0000000..d6b1682
+--- /dev/null
++++ b/scripts/fixtures/streaming/anthropic/sdk-message-delta-omitted-usage.response.json
+@@ -0,0 +1,24 @@
++{
++  "id": "msg_01MessageDeltaOmitted00000001",
++  "content": [
++    {
++      "text": "Hello there!",
++      "type": "text"
++    }
++  ],
++  "model": "claude-sonnet-4-5",
++  "role": "assistant",
++  "stop_reason": "end_turn",
++  "type": "message",
++  "usage": {
++    "cache_creation": {
++      "ephemeral_1h_input_tokens": 0,
++      "ephemeral_5m_input_tokens": 10
++    },
++    "cache_creation_input_tokens": 10,
++    "cache_read_input_tokens": 5,
++    "input_tokens": 25,
++    "output_tokens": 8,
++    "service_tier": "priority"
++  }
++}
+diff --git a/scripts/fixtures/streaming/anthropic/sdk-message-delta-omitted-usage.sse b/scripts/fixtures/streaming/anthropic/sdk-message-delta-omitted-usage.sse
+new file mode 100644
+index 0000000..0e619cf
+--- /dev/null
++++ b/scripts/fixtures/streaming/anthropic/sdk-message-delta-omitted-usage.sse
+@@ -0,0 +1,17 @@
++event: message_start
++data: {"type":"message_start","message":{"id":"msg_01MessageDeltaOmitted00000001","type":"message","role":"assistant","content":[],"model":"claude-sonnet-4-5","stop_reason":null,"stop_sequence":null,"stop_details":null,"usage":{"input_tokens":25,"cache_creation_input_tokens":10,"cache_read_input_tokens":5,"cache_creation":{"ephemeral_5m_input_tokens":10,"ephemeral_1h_input_tokens":0},"output_tokens":1,"service_tier":"priority"}}}
++
++event: content_block_start
++data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hello there!"}}
++
++event: content_block_stop
++data: {"type":"content_block_stop","index":0}
++
++event: message_delta
++data: {"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null,"stop_details":null},"usage":{"output_tokens":8}}
++
++event: message_stop
++data: {"type":"message_stop"}
+diff --git a/scripts/fixtures/streaming/anthropic/sdk-refusal.response.json b/scripts/fixtures/streaming/anthropic/sdk-refusal.response.json
+new file mode 100644
+index 0000000..902f6d0
+--- /dev/null
++++ b/scripts/fixtures/streaming/anthropic/sdk-refusal.response.json
+@@ -0,0 +1,22 @@
++{
++  "id": "msg_01RefusalTestMessage123456789",
++  "content": [
++    {
++      "text": "",
++      "type": "text"
++    }
++  ],
++  "model": "claude-opus-4-7",
++  "role": "assistant",
++  "stop_details": {
++    "category": "cyber",
++    "explanation": "This request was refused due to policy.",
++    "type": "refusal"
++  },
++  "stop_reason": "refusal",
++  "type": "message",
++  "usage": {
++    "input_tokens": 20,
++    "output_tokens": 0
++  }
++}
+diff --git a/scripts/fixtures/streaming/anthropic/sdk-refusal.sse b/scripts/fixtures/streaming/anthropic/sdk-refusal.sse
+new file mode 100644
+index 0000000..ae47459
+--- /dev/null
++++ b/scripts/fixtures/streaming/anthropic/sdk-refusal.sse
+@@ -0,0 +1,14 @@
++event: message_start
++data: {"type":"message_start","message":{"id":"msg_01RefusalTestMessage123456789","type":"message","role":"assistant","content":[],"model":"claude-opus-4-7","stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":20,"output_tokens":1}}}
++
++event: content_block_start
++data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
++
++event: content_block_stop
++data: {"type":"content_block_stop","index":0}
++
++event: message_delta
++data: {"type":"message_delta","delta":{"stop_reason":"refusal","stop_sequence":null,"stop_details":{"type":"refusal","category":"cyber","explanation":"This request was refused due to policy."}},"usage":{"output_tokens":0}}
++
++event: message_stop
++data: {"type":"message_stop"}
+diff --git a/scripts/fixtures/streaming/anthropic/sdk-server-tool-use.response.json b/scripts/fixtures/streaming/anthropic/sdk-server-tool-use.response.json
+new file mode 100644
+index 0000000..b478036
+--- /dev/null
++++ b/scripts/fixtures/streaming/anthropic/sdk-server-tool-use.response.json
+@@ -0,0 +1,68 @@
++{
++  "id": "msg_011CdnAF53d41LwwHrjS6qm7",
++  "content": [
++    {
++      "id": "srvtoolu_01Uz7MGoWkFSzxwLydECtuz5",
++      "input": {
++        "query": "anthropic claude release notes"
++      },
++      "name": "web_search",
++      "type": "server_tool_use"
++    },
++    {
++      "caller": {
++        "type": "direct"
++      },
++      "content": [
++        {
++          "encrypted_content": "Eq8C_opaque_encrypted_content_0",
++          "title": "Claude Platform release notes - Claude Platform Docs",
++          "type": "web_search_result",
++          "url": "https://docs.anthropic.com/en/release-notes/overview"
++        },
++        {
++          "encrypted_content": "Eq8C_opaque_encrypted_content_1",
++          "page_age": "2 weeks ago",
++          "title": "Release notes | Claude Help Center",
++          "type": "web_search_result",
++          "url": "https://support.claude.com/en/articles/12138966-release-notes"
++        }
++      ],
++      "tool_use_id": "srvtoolu_01Uz7MGoWkFSzxwLydECtuz5",
++      "type": "web_search_tool_result"
++    },
++    {
++      "citations": [
++        {
++          "cited_text": "... Our latest model, Claude Opus 4.7, is now generally available. ",
++          "encrypted_index": "Eo8B_opaque_encrypted_index",
++          "title": "Release notes | Claude Help Center",
++          "type": "web_search_result_location",
++          "url": "https://support.claude.com/en/articles/12138966-release-notes"
++        }
++      ],
++      "text": "Claude Opus 4.7 is now generally available with improvements in software engineering and vision capabilities.",
++      "type": "text"
++    }
++  ],
++  "model": "claude-sonnet-4-5-20250929",
++  "role": "assistant",
++  "stop_reason": "end_turn",
++  "type": "message",
++  "usage": {
++    "cache_creation": {
++      "ephemeral_1h_input_tokens": 0,
++      "ephemeral_5m_input_tokens": 0
++    },
++    "cache_creation_input_tokens": 0,
++    "cache_read_input_tokens": 0,
++    "inference_geo": "not_available",
++    "input_tokens": 9281,
++    "output_tokens": 97,
++    "server_tool_use": {
++      "web_fetch_requests": 0,
++      "web_search_requests": 1
++    },
++    "service_tier": "standard"
++  }
++}
+diff --git a/scripts/fixtures/streaming/anthropic/sdk-server-tool-use.sse b/scripts/fixtures/streaming/anthropic/sdk-server-tool-use.sse
+new file mode 100644
+index 0000000..478bda6
+--- /dev/null
++++ b/scripts/fixtures/streaming/anthropic/sdk-server-tool-use.sse
+@@ -0,0 +1,56 @@
++event: message_start
++data: {"type":"message_start","message":{"model":"claude-sonnet-4-5-20250929","id":"msg_011CdnAF53d41LwwHrjS6qm7","type":"message","role":"assistant","content":[],"stop_reason":null,"stop_sequence":null,"stop_details":null,"usage":{"input_tokens":2234,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"output_tokens":1,"service_tier":"standard","inference_geo":"not_available"}}}
++
++event: content_block_start
++data: {"type":"content_block_start","index":0,"content_block":{"type":"server_tool_use","id":"srvtoolu_01Uz7MGoWkFSzxwLydECtuz5","name":"web_search","input":{}}}
++
++event: ping
++data: {"type": "ping"}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":""}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\"query\": \""}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"anthropic cl"}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"aude re"}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"lease notes"}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"\"}"}}
++
++event: content_block_stop
++data: {"type":"content_block_stop","index":0}
++
++event: content_block_start
++data: {"type":"content_block_start","index":1,"content_block":{"type":"web_search_tool_result","tool_use_id":"srvtoolu_01Uz7MGoWkFSzxwLydECtuz5","content":[{"type":"web_search_result","title":"Claude Platform release notes - Claude Platform Docs","url":"https://docs.anthropic.com/en/release-notes/overview","encrypted_content":"Eq8C_opaque_encrypted_content_0","page_age":null},{"type":"web_search_result","title":"Release notes | Claude Help Center","url":"https://support.claude.com/en/articles/12138966-release-notes","encrypted_content":"Eq8C_opaque_encrypted_content_1","page_age":"2 weeks ago"}],"caller":{"type":"direct"}}}
++
++event: content_block_stop
++data: {"type":"content_block_stop","index":1}
++
++event: content_block_start
++data: {"type":"content_block_start","index":2,"content_block":{"citations":[],"type":"text","text":""}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":2,"delta":{"type":"citations_delta","citation":{"type":"web_search_result_location","cited_text":"... Our latest model, Claude Opus 4.7, is now generally available. ","url":"https://support.claude.com/en/articles/12138966-release-notes","title":"Release notes | Claude Help Center","encrypted_index":"Eo8B_opaque_encrypted_index"}}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":2,"delta":{"type":"text_delta","text":"Claude Opus 4.7 is now generally available with"}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":2,"delta":{"type":"text_delta","text":" improvements in software engineering and vision capabilities."}}
++
++event: content_block_stop
++data: {"type":"content_block_stop","index":2}
++
++event: message_delta
++data: {"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null,"stop_details":null},"usage":{"input_tokens":9281,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":97,"server_tool_use":{"web_search_requests":1,"web_fetch_requests":0}}}
++
++event: message_stop
++data: {"type":"message_stop"}
+diff --git a/scripts/fixtures/streaming/anthropic/sdk-tool-use-invalid-json.response.json b/scripts/fixtures/streaming/anthropic/sdk-tool-use-invalid-json.response.json
+new file mode 100644
+index 0000000..dd7f196
+--- /dev/null
++++ b/scripts/fixtures/streaming/anthropic/sdk-tool-use-invalid-json.response.json
+@@ -0,0 +1,29 @@
++{
++  "id": "msg_019Q1hrJbZG26Fb9BQhrkHEr",
++  "type": "message",
++  "role": "assistant",
++  "model": "claude-sonnet-4-20250514",
++  "content": [
++    {
++      "type": "text",
++      "text": "I'll check the current weather in Paris for you."
++    },
++    {
++      "type": "tool_use",
++      "id": "toolu_01NRLabsLyVHZPKxbKvkfSMn",
++      "name": "get_weather",
++      "caller": {
++        "type": "direct"
++      },
++      "input": "{\"location\": \"Paris\", \"unit\": celsius}"
++    }
++  ],
++  "stop_reason": "tool_use",
++  "usage": {
++    "input_tokens": 377,
++    "cache_creation_input_tokens": 0,
++    "cache_read_input_tokens": 0,
++    "output_tokens": 65,
++    "service_tier": "standard"
++  }
++}
+diff --git a/scripts/fixtures/streaming/anthropic/sdk-tool-use-invalid-json.sse b/scripts/fixtures/streaming/anthropic/sdk-tool-use-invalid-json.sse
+new file mode 100644
+index 0000000..14f5a17
+--- /dev/null
++++ b/scripts/fixtures/streaming/anthropic/sdk-tool-use-invalid-json.sse
+@@ -0,0 +1,44 @@
++event: message_start
++data: {"type":"message_start","message":{"id":"msg_019Q1hrJbZG26Fb9BQhrkHEr","type":"message","role":"assistant","model":"claude-sonnet-4-20250514","content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":377,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":1,"service_tier":"standard"}}}
++
++event: content_block_start
++data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
++
++event: ping
++data: {"type": "ping"}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"I"}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"'ll check the current weather in Paris for you."}}
++
++event: content_block_stop
++data: {"type":"content_block_stop","index":0}
++
++event: content_block_start
++data: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_01NRLabsLyVHZPKxbKvkfSMn","name":"get_weather","caller":{"type":"direct"},"input":{}}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":""}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"locati"}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"on\": \"P"}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"aris\", \"unit\": "}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"celsius}"}}
++
++event: content_block_stop
++data: {"type":"content_block_stop","index":1}
++
++event: message_delta
++data: {"type":"message_delta","delta":{"stop_reason":"tool_use","stop_sequence":null},"usage":{"output_tokens":65}}
++
++event: message_stop
++data: {"type":"message_stop"}
+\ No newline at end of file
+diff --git a/scripts/fixtures/streaming/anthropic/sdk-tool-use.response.json b/scripts/fixtures/streaming/anthropic/sdk-tool-use.response.json
+new file mode 100644
+index 0000000..58cd72e
+--- /dev/null
++++ b/scripts/fixtures/streaming/anthropic/sdk-tool-use.response.json
+@@ -0,0 +1,31 @@
++{
++  "id": "msg_019Q1hrJbZG26Fb9BQhrkHEr",
++  "content": [
++    {
++      "text": "I'll check the current weather in Paris for you.",
++      "type": "text"
++    },
++    {
++      "id": "toolu_01NRLabsLyVHZPKxbKvkfSMn",
++      "caller": {
++        "type": "direct"
++      },
++      "input": {
++        "location": "Paris"
++      },
++      "name": "get_weather",
++      "type": "tool_use"
++    }
++  ],
++  "model": "claude-sonnet-4-20250514",
++  "role": "assistant",
++  "stop_reason": "tool_use",
++  "type": "message",
++  "usage": {
++    "cache_creation_input_tokens": 0,
++    "cache_read_input_tokens": 0,
++    "input_tokens": 377,
++    "output_tokens": 65,
++    "service_tier": "standard"
++  }
++}
+diff --git a/scripts/fixtures/streaming/anthropic/sdk-tool-use.sse b/scripts/fixtures/streaming/anthropic/sdk-tool-use.sse
+new file mode 100644
+index 0000000..fc23f55
+--- /dev/null
++++ b/scripts/fixtures/streaming/anthropic/sdk-tool-use.sse
+@@ -0,0 +1,44 @@
++event: message_start
++data: {"type":"message_start","message":{"id":"msg_019Q1hrJbZG26Fb9BQhrkHEr","type":"message","role":"assistant","model":"claude-sonnet-4-20250514","content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":377,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":1,"service_tier":"standard"}}}
++
++event: content_block_start
++data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
++
++event: ping
++data: {"type": "ping"}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"I"}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"'ll check the current weather in Paris for you."}}
++
++event: content_block_stop
++data: {"type":"content_block_stop","index":0}
++
++event: content_block_start
++data: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_01NRLabsLyVHZPKxbKvkfSMn","name":"get_weather","caller":{"type":"direct"},"input":{}}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":""}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"locati"}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"on\": \"P"}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ar"}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"is\"}"}}
++
++event: content_block_stop
++data: {"type":"content_block_stop","index":1}
++
++event: message_delta
++data: {"type":"message_delta","delta":{"stop_reason":"tool_use","stop_sequence":null},"usage":{"output_tokens":65}}
++
++event: message_stop
++data: {"type":"message_stop"}
+\ No newline at end of file
+diff --git a/scripts/fixtures/streaming/anthropic/sdk-unknown-events.response.json b/scripts/fixtures/streaming/anthropic/sdk-unknown-events.response.json
+new file mode 100644
+index 0000000..b9110c1
+--- /dev/null
++++ b/scripts/fixtures/streaming/anthropic/sdk-unknown-events.response.json
+@@ -0,0 +1,17 @@
++{
++  "id": "msg_4QpJur2dWWDjF6C758FbBw5vm12BaVipnK",
++  "type": "message",
++  "role": "assistant",
++  "content": [
++    {
++      "type": "text",
++      "text": "Hello there!"
++    }
++  ],
++  "model": "claude-3-opus-latest",
++  "stop_reason": "end_turn",
++  "usage": {
++    "input_tokens": 11,
++    "output_tokens": 6
++  }
++}
+diff --git a/scripts/fixtures/streaming/anthropic/sdk-unknown-events.sse b/scripts/fixtures/streaming/anthropic/sdk-unknown-events.sse
+new file mode 100644
+index 0000000..d61d38e
+--- /dev/null
++++ b/scripts/fixtures/streaming/anthropic/sdk-unknown-events.sse
+@@ -0,0 +1,42 @@
++: The unknown events are named "message" so that they reach the stream helpers whether or not the client filters SSE event names.
++event: message
++data: {"type":"future_event","usage":{"input_tokens":99,"output_tokens":99}}
++
++event: content_block_stop
++data: {"type":"content_block_stop","index":0}
++
++event: message_start
++data: {"type":"message_start","message":{"id":"msg_4QpJur2dWWDjF6C758FbBw5vm12BaVipnK","type":"message","role":"assistant","content":[],"model":"claude-3-opus-latest","stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":11,"output_tokens":1}}}
++
++event: content_block_start
++data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
++
++event: ping
++data: {"type": "ping"}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hello"}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":" there"}}
++
++event: content_block_delta
++data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"!"}}
++
++event: content_block_stop
++data: {"type":"content_block_stop","index":0}
++
++event: message
++data: {"type":"future_event","usage":{"input_tokens":99,"output_tokens":99}}
++
++event: message_delta
++data: {"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null},"usage":{"output_tokens":6}}
++
++event: message_stop
++data: {"type":"message_stop"}
++
++event: message
++data: {"type":"future_event","usage":{"input_tokens":99,"output_tokens":99}}
++
++event: ping
++data: {"type": "ping"}
+diff --git a/scripts/fixtures/streaming/bedrock/converse-tool-use.events.json b/scripts/fixtures/streaming/bedrock/converse-tool-use.events.json
+new file mode 100644
+index 0000000..5f5c246
+--- /dev/null
++++ b/scripts/fixtures/streaming/bedrock/converse-tool-use.events.json
+@@ -0,0 +1,93 @@
++[
++  {
++    "event": "messageStart",
++    "payload": {
++      "role": "assistant"
++    }
++  },
++  {
++    "event": "contentBlockDelta",
++    "payload": {
++      "contentBlockIndex": 0,
++      "delta": {
++        "text": "Let me check"
++      }
++    }
++  },
++  {
++    "event": "contentBlockDelta",
++    "payload": {
++      "contentBlockIndex": 0,
++      "delta": {
++        "text": " that reservation."
++      }
++    }
++  },
++  {
++    "event": "contentBlockStop",
++    "payload": {
++      "contentBlockIndex": 0
++    }
++  },
++  {
++    "event": "contentBlockStart",
++    "payload": {
++      "contentBlockIndex": 1,
++      "start": {
++        "toolUse": {
++          "toolUseId": "tooluse_kZJMlvQmRJ6eAyJE5GIl7Q",
++          "name": "get_reservation_details"
++        }
++      }
++    }
++  },
++  {
++    "event": "contentBlockDelta",
++    "payload": {
++      "contentBlockIndex": 1,
++      "delta": {
++        "toolUse": {
++          "input": "{\"reservation"
++        }
++      }
++    }
++  },
++  {
++    "event": "contentBlockDelta",
++    "payload": {
++      "contentBlockIndex": 1,
++      "delta": {
++        "toolUse": {
++          "input": "_id\": \"ZFA04Y\"}"
++        }
++      }
++    }
++  },
++  {
++    "event": "contentBlockStop",
++    "payload": {
++      "contentBlockIndex": 1
++    }
++  },
++  {
++    "event": "messageStop",
++    "payload": {
++      "stopReason": "tool_use"
++    }
++  },
++  {
++    "event": "metadata",
++    "payload": {
++      "usage": {
++        "inputTokens": 412,
++        "outputTokens": 58,
++        "totalTokens": 470,
++        "cacheReadInputTokens": 256,
++        "cacheWriteInputTokens": 0
++      },
++      "metrics": {
++        "latencyMs": 812
++      }
++    }
++  }
++]
+diff --git a/scripts/fixtures/streaming/bedrock/converse-tool-use.response.json b/scripts/fixtures/streaming/bedrock/converse-tool-use.response.json
+new file mode 100644
+index 0000000..83acdf7
+--- /dev/null
++++ b/scripts/fixtures/streaming/bedrock/converse-tool-use.response.json
+@@ -0,0 +1,32 @@
++{
++  "output": {
++    "message": {
++      "role": "assistant",
++      "content": [
++        {
++          "text": "Let me check that reservation."
++        },
++        {
++          "toolUse": {
++            "toolUseId": "tooluse_kZJMlvQmRJ6eAyJE5GIl7Q",
++            "name": "get_reservation_details",
++            "input": {
++              "reservation_id": "ZFA04Y"
++            }
++          }
++        }
++      ]
++    }
++  },
++  "stopReason": "tool_use",
++  "usage": {
++    "inputTokens": 412,
++    "outputTokens": 58,
++    "totalTokens": 470,
++    "cacheReadInputTokens": 256,
++    "cacheWriteInputTokens": 0
++  },
++  "metrics": {
++    "latencyMs": 812
++  }
++}
+diff --git a/scripts/fixtures/streaming/bedrock/invoke-anthropic.events.json b/scripts/fixtures/streaming/bedrock/invoke-anthropic.events.json
+new file mode 100644
+index 0000000..8e371b6
+--- /dev/null
++++ b/scripts/fixtures/streaming/bedrock/invoke-anthropic.events.json
+@@ -0,0 +1,44 @@
++[
++  {
++    "event": "chunk",
++    "payload": {
++      "bytes": "eyJ0eXBlIjoibWVzc2FnZV9zdGFydCIsIm1lc3NhZ2UiOnsiaWQiOiJtc2dfYmRya18wMSIsInR5cGUiOiJtZXNzYWdlIiwicm9sZSI6ImFzc2lzdGFudCIsIm1vZGVsIjoiY2xhdWRlLWhhaWt1LTUtNSIsImNvbnRlbnQiOltdLCJzdG9wX3JlYXNvbiI6bnVsbCwic3RvcF9zZXF1ZW5jZSI6bnVsbCwidXNhZ2UiOnsiaW5wdXRfdG9rZW5zIjoxOSwib3V0cHV0X3Rva2VucyI6MX19fQ=="
++    }
++  },
++  {
++    "event": "chunk",
++    "payload": {
++      "bytes": "eyJ0eXBlIjoiY29udGVudF9ibG9ja19zdGFydCIsImluZGV4IjowLCJjb250ZW50X2Jsb2NrIjp7InR5cGUiOiJ0ZXh0IiwidGV4dCI6IiJ9fQ=="
++    }
++  },
++  {
++    "event": "chunk",
++    "payload": {
++      "bytes": "eyJ0eXBlIjoiY29udGVudF9ibG9ja19kZWx0YSIsImluZGV4IjowLCJkZWx0YSI6eyJ0eXBlIjoidGV4dF9kZWx0YSIsInRleHQiOiJDaGVja2VkIGJhZ3MifX0="
++    }
++  },
++  {
++    "event": "chunk",
++    "payload": {
++      "bytes": "eyJ0eXBlIjoiY29udGVudF9ibG9ja19kZWx0YSIsImluZGV4IjowLCJkZWx0YSI6eyJ0eXBlIjoidGV4dF9kZWx0YSIsInRleHQiOiIgYXJlICQzNSBlYWNoLiJ9fQ=="
++    }
++  },
++  {
++    "event": "chunk",
++    "payload": {
++      "bytes": "eyJ0eXBlIjoiY29udGVudF9ibG9ja19zdG9wIiwiaW5kZXgiOjB9"
++    }
++  },
++  {
++    "event": "chunk",
++    "payload": {
++      "bytes": "eyJ0eXBlIjoibWVzc2FnZV9kZWx0YSIsImRlbHRhIjp7InN0b3BfcmVhc29uIjoiZW5kX3R1cm4iLCJzdG9wX3NlcXVlbmNlIjpudWxsfSwidXNhZ2UiOnsib3V0cHV0X3Rva2VucyI6OX19"
++    }
++  },
++  {
++    "event": "chunk",
++    "payload": {
++      "bytes": "eyJ0eXBlIjoibWVzc2FnZV9zdG9wIiwiYW1hem9uLWJlZHJvY2staW52b2NhdGlvbk1ldHJpY3MiOnsiaW5wdXRUb2tlbkNvdW50IjoxOSwib3V0cHV0VG9rZW5Db3VudCI6OSwiaW52b2NhdGlvbkxhdGVuY3kiOjY0MCwiZmlyc3RCeXRlTGF0ZW5jeSI6MjEwfX0="
++    }
++  }
++]
+diff --git a/scripts/fixtures/streaming/bedrock/invoke-anthropic.response.json b/scripts/fixtures/streaming/bedrock/invoke-anthropic.response.json
+new file mode 100644
+index 0000000..9cbfca9
+--- /dev/null
++++ b/scripts/fixtures/streaming/bedrock/invoke-anthropic.response.json
+@@ -0,0 +1,18 @@
++{
++  "id": "msg_bdrk_01",
++  "type": "message",
++  "role": "assistant",
++  "model": "claude-haiku-5-5",
++  "content": [
++    {
++      "type": "text",
++      "text": "Checked bags are $35 each."
++    }
++  ],
++  "stop_reason": "end_turn",
++  "stop_sequence": null,
++  "usage": {
++    "input_tokens": 19,
++    "output_tokens": 9
++  }
++}
+diff --git a/scripts/fixtures/streaming/derive_expected.py b/scripts/fixtures/streaming/derive_expected.py
+new file mode 100644
+index 0000000..ffa4aa3
+--- /dev/null
++++ b/scripts/fixtures/streaming/derive_expected.py
+@@ -0,0 +1,75 @@
++"""Derive the non-streamed equivalent (*.response.json) of the recorded OpenAI chat and Anthropic streams.
++
++Uses the provider SDKs' own stream accumulators, so the expectations do not come
++from the code under test:
++
++    python scripts/fixtures/streaming/derive_expected.py
++
++Written with openai 3.62.2 and anthropic 2.16.0. Only openai-chat/*.sse and
++anthropic/*.sse are derived here. Where an SDK helper raises (it rejects the
++stream), the script reports it and leaves the hand-written file in place. Every
++other expectation in this directory is hand-written; see README.md.
++"""
++import json
++import pathlib
++import sys
++
++from anthropic._models import construct_type_unchecked
++from anthropic.lib.streaming._messages import accumulate_event
++from anthropic.types import RawMessageStreamEvent
++from openai.lib.streaming.chat import ChatCompletionStreamState
++from openai.types.chat import ChatCompletionChunk
++
++ROOT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path(__file__).resolve().parent
++
++
++def events(path):
++    out = []
++    for block in path.read_text().replace("\r\n", "\n").split("\n\n"):
++        data = [line[5:].strip() for line in block.split("\n") if line.startswith("data:")]
++        if data and data[0] != "[DONE]":
++            out.append(json.loads("\n".join(data)))
++    return out
++
++
++def strip(value):
++    if isinstance(value, dict):
++        return {key: strip(item) for key, item in value.items() if item is not None}
++    if isinstance(value, list):
++        return [strip(item) for item in value]
++    return value
++
++
++def write(path, value):
++    path.with_suffix(".response.json").write_text(json.dumps(strip(value), indent=2) + "\n")
++    print("derived", path.relative_to(ROOT))
++
++
++for path in sorted((ROOT / "openai-chat").glob("*.sse")):
++    state = ChatCompletionStreamState()
++    for event in events(path):
++        state.handle_chunk(ChatCompletionChunk.model_validate(event))
++    completion = state.current_completion_snapshot.model_dump(mode="json")
++    for choice in completion["choices"]:
++        choice["message"].pop("parsed", None)
++        for call in choice["message"].get("tool_calls") or []:
++            call["function"].pop("parsed_arguments", None)
++            call.pop("index", None)  # stream-only field; a non-streamed chat.completion has none
++    completion["object"] = "chat.completion"
++    write(path, completion)
++
++for path in sorted((ROOT / "anthropic").glob("*.sse")):
++    snapshot, buffers = None, {}
++    try:
++        for event in events(path):
++            if event.get("type") in ("ping", "error"):
++                continue
++            typed = construct_type_unchecked(type_=RawMessageStreamEvent, value=event)
++            snapshot = accumulate_event(event=typed, current_snapshot=snapshot, json_bufs=buffers)
++        message = snapshot.model_dump(mode="json")
++        for block in message["content"]:
++            block.pop("parsed_output", None)
++        message.pop("parsed_output", None)
++        write(path, message)
++    except Exception as error:  # the SDK helper rejects this stream; keep the hand-written file
++        print("kept hand-written", path.relative_to(ROOT), "-", type(error).__name__)
+diff --git a/scripts/fixtures/streaming/edge-cases.json b/scripts/fixtures/streaming/edge-cases.json
+new file mode 100644
+index 0000000..d45f753
+--- /dev/null
++++ b/scripts/fixtures/streaming/edge-cases.json
+@@ -0,0 +1,443 @@
++{
++  "schema": "papaya-streaming-edge-cases/v1",
++  "note": "Written before the streaming implementation; R27, R28 and L11-L13 were added after the first review. Every case id must be exercised by a passing test in each listed SDK; the test suites assert this list is fully covered.",
++  "cases": [
++    {
++      "id": "R01",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "OpenAI chat.completions stream with stream_options.include_usage",
++      "expected": "output equals the non-streamed chat.completion; usage equals the provider's usage chunk exactly"
++    },
++    {
++      "id": "R02",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "OpenAI chat.completions stream without include_usage",
++      "expected": "output reconstructed; usage absent (never estimated); timing still recorded"
++    },
++    {
++      "id": "R03",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "OpenAI chat stream with n>1 choices",
++      "expected": "every choice reconstructed by index"
++    },
++    {
++      "id": "R04",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "OpenAI chat parallel tool calls",
++      "expected": "tool_calls assembled by index: id, name, and argument string concatenated from deltas"
++    },
++    {
++      "id": "R05",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "OpenAI chat refusal deltas",
++      "expected": "message.refusal reconstructed, content null"
++    },
++    {
++      "id": "R06",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "OpenAI chat logprobs",
++      "expected": "choice.logprobs.content lists concatenated"
++    },
++    {
++      "id": "R07",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "OpenAI chat finish_reason=length",
++      "expected": "finish reason recorded on the choice and in attributes.stream.finishReason"
++    },
++    {
++      "id": "R08",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "OpenAI Responses stream ending in response.completed",
++      "expected": "output equals the completed Response object, including usage and cached/reasoning details"
++    },
++    {
++      "id": "R09",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "OpenAI Responses stream ending in response.incomplete",
++      "expected": "incomplete Response recorded with its usage; finishReason 'incomplete:max_output_tokens'"
++    },
++    {
++      "id": "R10",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "OpenAI Responses function_call streamed arguments",
++      "expected": "function_call item with full arguments"
++    },
++    {
++      "id": "R11",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "Anthropic messages text stream",
++      "expected": "output equals the non-streamed Message"
++    },
++    {
++      "id": "R12",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "Anthropic parallel tool_use blocks",
++      "expected": "input JSON parsed from input_json_delta fragments per block"
++    },
++    {
++      "id": "R13",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "Anthropic thinking + signature deltas",
++      "expected": "thinking text and signature reconstructed"
++    },
++    {
++      "id": "R14",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "Anthropic citations deltas",
++      "expected": "citations appended to their text block"
++    },
++    {
++      "id": "R15",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "Anthropic server tool use / result blocks",
++      "expected": "blocks recorded as delivered in content_block_start"
++    },
++    {
++      "id": "R16",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "Anthropic message_delta carrying updated input/cache/server-tool usage",
++      "expected": "final usage = message_start usage updated with non-null message_delta fields (provider's own semantics)"
++    },
++    {
++      "id": "R17",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "Anthropic message_delta without usage",
++      "expected": "message_start usage kept"
++    },
++    {
++      "id": "R18",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "Anthropic unknown event types (and events before message_start)",
++      "expected": "ignored for reconstruction, passed through to the app unchanged"
++    },
++    {
++      "id": "R19",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "Anthropic tool_use truncated by max_tokens without content_block_stop",
++      "expected": "input = every complete value in the fragments received (what the SDK stream helpers report); {} when no fragment arrived"
++    },
++    {
++      "id": "R20",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "Anthropic tool_use whose streamed JSON is invalid",
++      "expected": "raw argument string kept as input instead of raising"
++    },
++    {
++      "id": "R21",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "Anthropic messages.stream() helper (context manager / text_stream / get_final_message, finalMessage)",
++      "expected": "same span as messages.create(stream=True); helper behaviour unchanged"
++    },
++    {
++      "id": "R22",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "Gemini generate_content_stream text + thought parts",
++      "expected": "parts merged per kind, usage taken from the final cumulative usageMetadata (never summed)"
++    },
++    {
++      "id": "R23",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "Gemini streamed function calls",
++      "expected": "functionCall parts kept in order"
++    },
++    {
++      "id": "R24",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "Bedrock converse_stream text + toolUse + metadata",
++      "expected": "converse-shaped output, toolUse input parsed, usage/metrics from the metadata event"
++    },
++    {
++      "id": "R25",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "Bedrock invoke_model_with_response_stream (Anthropic body)",
++      "expected": "chunks decoded and reconstructed as an Anthropic Message"
++    },
++    {
++      "id": "R26",
++      "sdks": [
++        "typescript"
++      ],
++      "case": "Vercel AI SDK streamText",
++      "expected": "text, tool calls, finishReason and totalUsage captured without triggering extra stream consumption"
++    },
++    {
++      "id": "R27",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "OpenAI Responses stream cut off before any terminal event (no response.completed / incomplete / failed)",
++      "expected": "output rebuilt from the item and delta events (a finished message plus a function_call with its partial arguments), status 'partial', end 'truncated', no invented usage"
++    },
++    {
++      "id": "R28",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "Gemini stream spread over several chunks: thought parts, text, then function calls where only the first carries a thoughtSignature",
++      "expected": "thought and text parts merged per kind, never across a function call; the thoughtSignature stays on the function-call part it arrived on; usage from the last chunk"
++    },
++    {
++      "id": "L01",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "sync and async iteration",
++      "expected": "both record identical spans"
++    },
++    {
++      "id": "L02",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "consumer exits early (break) then closes / aborts",
++      "expected": "status 'partial', attributes.stream.end 'closed', output = chunks received so far"
++    },
++    {
++      "id": "L03",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "provider error mid-stream",
++      "expected": "status 'failed', error recorded, the same exception object propagates to the app"
++    },
++    {
++      "id": "L04",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "stream returned but never iterated, then dropped",
++      "expected": "span finished as 'partial' with end 'abandoned' (GC / FinalizationRegistry); no request made by Papaya"
++    },
++    {
++      "id": "L05",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "HTTP error before the stream starts",
++      "expected": "status 'failed' with the provider's exception; no stream instrumentation"
++    },
++    {
++      "id": "L06",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "stream consumed after the papaya.run() scope has exited",
++      "expected": "trace export waits for the open stream; span is complete"
++    },
++    {
++      "id": "L07",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "implicit trace (no active run)",
++      "expected": "root span ends when the stream ends, not when the call returns"
++    },
++    {
++      "id": "L08",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "timing",
++      "expected": "timeToFirstChunkMs, timeToFirstTokenMs (first content-bearing delta) and endedAt at the last chunk"
++    },
++    {
++      "id": "L09",
++      "sdks": [
++        "python"
++      ],
++      "case": "asyncio cancellation mid-stream",
++      "expected": "status 'partial', end 'cancelled', CancelledError propagates"
++    },
++    {
++      "id": "L10",
++      "sdks": [
++        "typescript"
++      ],
++      "case": "stream.controller.abort() / helper abort()",
++      "expected": "status 'partial', end 'aborted'"
++    },
++    {
++      "id": "L11",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "the stream hook cannot be installed (frozen object, non-writable or renamed SDK attribute)",
++      "expected": "the call is recorded as in 0.1.5 (one span, status 'success', no attributes.stream), the trace is exported, and the app's stream is unaffected"
++    },
++    {
++      "id": "L12",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "stream still open when papaya.close() / aclose() runs",
++      "expected": "span finished as 'partial' with end 'open' and the output read so far; its trace is exported with the run's other spans"
++    },
++    {
++      "id": "L13",
++      "sdks": [
++        "python"
++      ],
++      "case": "stream manager (messages.stream(), chat.completions.stream()) created but never entered, then dropped",
++      "expected": "no request was sent: span status 'unknown' with end 'not_sent', never 'abandoned'"
++    },
++    {
++      "id": "T01",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "the app receives the provider's own object",
++      "expected": "same object identity, isinstance, .response / .withResponse(), close(), context manager, async iterator protocol, tee() and toReadableStream() still work"
++    },
++    {
++      "id": "T02",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "chunks delivered to the app",
++      "expected": "identical sequence and types to the unwrapped client"
++    },
++    {
++      "id": "T03",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "network",
++      "expected": "no extra requests (mock server request count unchanged)"
++    },
++    {
++      "id": "T04",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "no read-ahead or buffering",
++      "expected": "each chunk reaches the app before the next one is pulled from the provider"
++    },
++    {
++      "id": "T05",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "telemetry failure inside reconstruction",
++      "expected": "never raised into the app stream; recorded as a capture diagnostic"
++    },
++    {
++      "id": "T06",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "capture modes metadata / redacted / full",
++      "expected": "same rules as non-streamed outputs; redaction applied to reconstructed output"
++    },
++    {
++      "id": "T07",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "papaya call option on a streamed call",
++      "expected": "stripped before the provider sees the request"
++    },
++    {
++      "id": "T08",
++      "sdks": [
++        "python",
++        "typescript"
++      ],
++      "case": "trace byte limit exceeded by a long stream",
++      "expected": "existing capacity rules apply; the app stream is unaffected"
++    }
++  ]
++}
+diff --git a/scripts/fixtures/streaming/gemini/function-call-signature.response.json b/scripts/fixtures/streaming/gemini/function-call-signature.response.json
+new file mode 100644
+index 0000000..8109a38
+--- /dev/null
++++ b/scripts/fixtures/streaming/gemini/function-call-signature.response.json
+@@ -0,0 +1,46 @@
++{
++  "candidates": [
++    {
++      "content": {
++        "parts": [
++          {
++            "text": "The user wants their reservation and the flight status.",
++            "thought": true
++          },
++          {
++            "text": "Checking both now."
++          },
++          {
++            "functionCall": {
++              "name": "get_reservation_details",
++              "args": {
++                "reservation_id": "ZFA04Y"
++              }
++            },
++            "thoughtSignature": "EpYBCpMBAdHtim9rZ0nKx3Q1c2lnbmF0dXJlLWZvci1nZXRfcmVzZXJ2YXRpb24="
++          },
++          {
++            "functionCall": {
++              "name": "get_flight_status",
++              "args": {
++                "flight_number": "HAT170",
++                "date": "2024-05-16"
++              }
++            }
++          }
++        ],
++        "role": "model"
++      },
++      "finishReason": "STOP",
++      "index": 0
++    }
++  ],
++  "usageMetadata": {
++    "promptTokenCount": 61,
++    "candidatesTokenCount": 38,
++    "thoughtsTokenCount": 18,
++    "totalTokenCount": 117
++  },
++  "modelVersion": "gemini-3.5-flash",
++  "responseId": "gem-resp-91"
++}
+diff --git a/scripts/fixtures/streaming/gemini/function-call-signature.sse b/scripts/fixtures/streaming/gemini/function-call-signature.sse
+new file mode 100644
+index 0000000..85b5ae1
+--- /dev/null
++++ b/scripts/fixtures/streaming/gemini/function-call-signature.sse
+@@ -0,0 +1,10 @@
++data: {"candidates":[{"content":{"parts":[{"text":"The user wants their reservation","thought":true}],"role":"model"},"index":0}],"usageMetadata":{"promptTokenCount":61,"candidatesTokenCount":0,"thoughtsTokenCount":9,"totalTokenCount":70},"modelVersion":"gemini-3.5-flash","responseId":"gem-resp-91"}
++
++data: {"candidates":[{"content":{"parts":[{"text":" and the flight status.","thought":true}],"role":"model"},"index":0}],"usageMetadata":{"promptTokenCount":61,"candidatesTokenCount":0,"thoughtsTokenCount":18,"totalTokenCount":79},"modelVersion":"gemini-3.5-flash","responseId":"gem-resp-91"}
++
++data: {"candidates":[{"content":{"parts":[{"text":"Checking both now."}],"role":"model"},"index":0}],"usageMetadata":{"promptTokenCount":61,"candidatesTokenCount":5,"thoughtsTokenCount":18,"totalTokenCount":84},"modelVersion":"gemini-3.5-flash","responseId":"gem-resp-91"}
++
++data: {"candidates":[{"content":{"parts":[{"functionCall":{"name":"get_reservation_details","args":{"reservation_id":"ZFA04Y"}},"thoughtSignature":"EpYBCpMBAdHtim9rZ0nKx3Q1c2lnbmF0dXJlLWZvci1nZXRfcmVzZXJ2YXRpb24="}],"role":"model"},"index":0}],"usageMetadata":{"promptTokenCount":61,"candidatesTokenCount":19,"thoughtsTokenCount":18,"totalTokenCount":98},"modelVersion":"gemini-3.5-flash","responseId":"gem-resp-91"}
++
++data: {"candidates":[{"content":{"parts":[{"functionCall":{"name":"get_flight_status","args":{"flight_number":"HAT170","date":"2024-05-16"}}}],"role":"model"},"index":0,"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":61,"candidatesTokenCount":38,"thoughtsTokenCount":18,"totalTokenCount":117},"modelVersion":"gemini-3.5-flash","responseId":"gem-resp-91"}
++
+diff --git a/scripts/fixtures/streaming/gemini/function-calls.response.json b/scripts/fixtures/streaming/gemini/function-calls.response.json
+new file mode 100644
+index 0000000..3fa7656
+--- /dev/null
++++ b/scripts/fixtures/streaming/gemini/function-calls.response.json
+@@ -0,0 +1,40 @@
++{
++  "candidates": [
++    {
++      "content": {
++        "parts": [
++          {
++            "text": "I'll look that up."
++          },
++          {
++            "functionCall": {
++              "name": "get_reservation_details",
++              "args": {
++                "reservation_id": "ZFA04Y"
++              }
++            }
++          },
++          {
++            "functionCall": {
++              "name": "get_flight_status",
++              "args": {
++                "flight_number": "HAT170",
++                "date": "2024-05-16"
++              }
++            }
++          }
++        ],
++        "role": "model"
++      },
++      "finishReason": "STOP",
++      "index": 0
++    }
++  ],
++  "usageMetadata": {
++    "promptTokenCount": 54,
++    "candidatesTokenCount": 33,
++    "totalTokenCount": 87
++  },
++  "modelVersion": "gemini-3.5-flash",
++  "responseId": "gem-resp-77"
++}
+diff --git a/scripts/fixtures/streaming/gemini/function-calls.sse b/scripts/fixtures/streaming/gemini/function-calls.sse
+new file mode 100644
+index 0000000..661e83b
+--- /dev/null
++++ b/scripts/fixtures/streaming/gemini/function-calls.sse
+@@ -0,0 +1,4 @@
++data: {"candidates":[{"content":{"parts":[{"text":"I'll look that up."}],"role":"model"},"index":0}],"usageMetadata":{"promptTokenCount":54,"totalTokenCount":54},"modelVersion":"gemini-3.5-flash","responseId":"gem-resp-77"}
++
++data: {"candidates":[{"content":{"parts":[{"functionCall":{"name":"get_reservation_details","args":{"reservation_id":"ZFA04Y"}}},{"functionCall":{"name":"get_flight_status","args":{"flight_number":"HAT170","date":"2024-05-16"}}}],"role":"model"},"index":0,"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":54,"candidatesTokenCount":33,"totalTokenCount":87},"modelVersion":"gemini-3.5-flash","responseId":"gem-resp-77"}
++
+diff --git a/scripts/fixtures/streaming/gemini/text-thoughts.response.json b/scripts/fixtures/streaming/gemini/text-thoughts.response.json
+new file mode 100644
+index 0000000..542f23c
+--- /dev/null
++++ b/scripts/fixtures/streaming/gemini/text-thoughts.response.json
+@@ -0,0 +1,29 @@
++{
++  "candidates": [
++    {
++      "content": {
++        "parts": [
++          {
++            "text": "Checking the fare rules first.",
++            "thought": true
++          },
++          {
++            "text": "Basic economy fares cannot be changed after booking."
++          }
++        ],
++        "role": "model"
++      },
++      "finishReason": "STOP",
++      "index": 0
++    }
++  ],
++  "usageMetadata": {
++    "promptTokenCount": 31,
++    "candidatesTokenCount": 9,
++    "totalTokenCount": 52,
++    "thoughtsTokenCount": 12,
++    "cachedContentTokenCount": 8
++  },
++  "modelVersion": "gemini-3.5-flash",
++  "responseId": "gem-resp-77"
++}
+diff --git a/scripts/fixtures/streaming/gemini/text-thoughts.sse b/scripts/fixtures/streaming/gemini/text-thoughts.sse
+new file mode 100644
+index 0000000..40bc500
+--- /dev/null
++++ b/scripts/fixtures/streaming/gemini/text-thoughts.sse
+@@ -0,0 +1,8 @@
++data: {"candidates":[{"content":{"parts":[{"text":"Checking the fare rules first.","thought":true}],"role":"model"},"index":0}],"usageMetadata":{"promptTokenCount":31,"totalTokenCount":31,"thoughtsTokenCount":12},"modelVersion":"gemini-3.5-flash","responseId":"gem-resp-77"}
++
++data: {"candidates":[{"content":{"parts":[{"text":"Basic economy fares"}],"role":"model"},"index":0}],"usageMetadata":{"promptTokenCount":31,"candidatesTokenCount":3,"totalTokenCount":46,"thoughtsTokenCount":12},"modelVersion":"gemini-3.5-flash","responseId":"gem-resp-77"}
++
++data: {"candidates":[{"content":{"parts":[{"text":" cannot be changed"}],"role":"model"},"index":0}],"usageMetadata":{"promptTokenCount":31,"candidatesTokenCount":6,"totalTokenCount":49,"thoughtsTokenCount":12},"modelVersion":"gemini-3.5-flash","responseId":"gem-resp-77"}
++
++data: {"candidates":[{"content":{"parts":[{"text":" after booking."}],"role":"model"},"index":0,"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":31,"candidatesTokenCount":9,"totalTokenCount":52,"thoughtsTokenCount":12,"cachedContentTokenCount":8},"modelVersion":"gemini-3.5-flash","responseId":"gem-resp-77"}
++
+diff --git a/scripts/fixtures/streaming/openai-chat/finish-length.response.json b/scripts/fixtures/streaming/openai-chat/finish-length.response.json
+new file mode 100644
+index 0000000..c09aef1
+--- /dev/null
++++ b/scripts/fixtures/streaming/openai-chat/finish-length.response.json
+@@ -0,0 +1,25 @@
++{
++  "id": "chatcmpl-ABfw3Oqj8RD0z6aJiiX37oTjV2HFh",
++  "choices": [
++    {
++      "finish_reason": "length",
++      "index": 0,
++      "message": {
++        "content": "{\"",
++        "role": "assistant"
++      }
++    }
++  ],
++  "created": 1727346171,
++  "model": "gpt-4o-2024-08-06",
++  "object": "chat.completion",
++  "system_fingerprint": "fp_7568d46099",
++  "usage": {
++    "completion_tokens": 1,
++    "prompt_tokens": 79,
++    "total_tokens": 80,
++    "completion_tokens_details": {
++      "reasoning_tokens": 0
++    }
++  }
++}
+diff --git a/scripts/fixtures/streaming/openai-chat/finish-length.sse b/scripts/fixtures/streaming/openai-chat/finish-length.sse
+new file mode 100644
+index 0000000..c339288
+--- /dev/null
++++ b/scripts/fixtures/streaming/openai-chat/finish-length.sse
+@@ -0,0 +1,10 @@
++data: {"id":"chatcmpl-ABfw3Oqj8RD0z6aJiiX37oTjV2HFh","object":"chat.completion.chunk","created":1727346171,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_7568d46099","choices":[{"index":0,"delta":{"role":"assistant","content":"","refusal":null},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw3Oqj8RD0z6aJiiX37oTjV2HFh","object":"chat.completion.chunk","created":1727346171,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_7568d46099","choices":[{"index":0,"delta":{"content":"{\""},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw3Oqj8RD0z6aJiiX37oTjV2HFh","object":"chat.completion.chunk","created":1727346171,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_7568d46099","choices":[{"index":0,"delta":{},"logprobs":null,"finish_reason":"length"}]}
++
++data: {"id":"chatcmpl-ABfw3Oqj8RD0z6aJiiX37oTjV2HFh","object":"chat.completion.chunk","created":1727346171,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_7568d46099","choices":[],"usage":{"prompt_tokens":79,"completion_tokens":1,"total_tokens":80,"completion_tokens_details":{"reasoning_tokens":0}}}
++
++data: [DONE]
++
+diff --git a/scripts/fixtures/streaming/openai-chat/logprobs.response.json b/scripts/fixtures/streaming/openai-chat/logprobs.response.json
+new file mode 100644
+index 0000000..0b37807
+--- /dev/null
++++ b/scripts/fixtures/streaming/openai-chat/logprobs.response.json
+@@ -0,0 +1,47 @@
++{
++  "id": "chatcmpl-ABfw5EzoqmfXjnnsXY7Yd8OC6tb3c",
++  "choices": [
++    {
++      "finish_reason": "stop",
++      "index": 0,
++      "logprobs": {
++        "content": [
++          {
++            "token": "Foo",
++            "bytes": [
++              70,
++              111,
++              111
++            ],
++            "logprob": -0.0025094282,
++            "top_logprobs": []
++          },
++          {
++            "token": "!",
++            "bytes": [
++              33
++            ],
++            "logprob": -0.26638845,
++            "top_logprobs": []
++          }
++        ]
++      },
++      "message": {
++        "content": "Foo!",
++        "role": "assistant"
++      }
++    }
++  ],
++  "created": 1727346173,
++  "model": "gpt-4o-2024-08-06",
++  "object": "chat.completion",
++  "system_fingerprint": "fp_5050236cbd",
++  "usage": {
++    "completion_tokens": 2,
++    "prompt_tokens": 9,
++    "total_tokens": 11,
++    "completion_tokens_details": {
++      "reasoning_tokens": 0
++    }
++  }
++}
+diff --git a/scripts/fixtures/streaming/openai-chat/logprobs.sse b/scripts/fixtures/streaming/openai-chat/logprobs.sse
+new file mode 100644
+index 0000000..e9f34b6
+--- /dev/null
++++ b/scripts/fixtures/streaming/openai-chat/logprobs.sse
+@@ -0,0 +1,12 @@
++data: {"id":"chatcmpl-ABfw5EzoqmfXjnnsXY7Yd8OC6tb3c","object":"chat.completion.chunk","created":1727346173,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"role":"assistant","content":"","refusal":null},"logprobs":{"content":[],"refusal":null},"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw5EzoqmfXjnnsXY7Yd8OC6tb3c","object":"chat.completion.chunk","created":1727346173,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":"Foo"},"logprobs":{"content":[{"token":"Foo","logprob":-0.0025094282,"bytes":[70,111,111],"top_logprobs":[]}],"refusal":null},"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw5EzoqmfXjnnsXY7Yd8OC6tb3c","object":"chat.completion.chunk","created":1727346173,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":"!"},"logprobs":{"content":[{"token":"!","logprob":-0.26638845,"bytes":[33],"top_logprobs":[]}],"refusal":null},"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw5EzoqmfXjnnsXY7Yd8OC6tb3c","object":"chat.completion.chunk","created":1727346173,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{},"logprobs":null,"finish_reason":"stop"}]}
++
++data: {"id":"chatcmpl-ABfw5EzoqmfXjnnsXY7Yd8OC6tb3c","object":"chat.completion.chunk","created":1727346173,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[],"usage":{"prompt_tokens":9,"completion_tokens":2,"total_tokens":11,"completion_tokens_details":{"reasoning_tokens":0}}}
++
++data: [DONE]
++
+diff --git a/scripts/fixtures/streaming/openai-chat/multiple-choices.response.json b/scripts/fixtures/streaming/openai-chat/multiple-choices.response.json
+new file mode 100644
+index 0000000..14f6bdb
+--- /dev/null
++++ b/scripts/fixtures/streaming/openai-chat/multiple-choices.response.json
+@@ -0,0 +1,41 @@
++{
++  "id": "chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq",
++  "choices": [
++    {
++      "finish_reason": "stop",
++      "index": 0,
++      "message": {
++        "content": "{\"city\":\"San Francisco\",\"temperature\":65,\"units\":\"f\"}",
++        "role": "assistant"
++      }
++    },
++    {
++      "finish_reason": "stop",
++      "index": 1,
++      "message": {
++        "content": "{\"city\":\"San Francisco\",\"temperature\":61,\"units\":\"f\"}",
++        "role": "assistant"
++      }
++    },
++    {
++      "finish_reason": "stop",
++      "index": 2,
++      "message": {
++        "content": "{\"city\":\"San Francisco\",\"temperature\":59,\"units\":\"f\"}",
++        "role": "assistant"
++      }
++    }
++  ],
++  "created": 1727346170,
++  "model": "gpt-4o-2024-08-06",
++  "object": "chat.completion",
++  "system_fingerprint": "fp_b40fb1c6fb",
++  "usage": {
++    "completion_tokens": 42,
++    "prompt_tokens": 79,
++    "total_tokens": 121,
++    "completion_tokens_details": {
++      "reasoning_tokens": 0
++    }
++  }
++}
+diff --git a/scripts/fixtures/streaming/openai-chat/multiple-choices.sse b/scripts/fixtures/streaming/openai-chat/multiple-choices.sse
+new file mode 100644
+index 0000000..160e65d
+--- /dev/null
++++ b/scripts/fixtures/streaming/openai-chat/multiple-choices.sse
+@@ -0,0 +1,100 @@
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":0,"delta":{"role":"assistant","content":"","refusal":null},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":0,"delta":{"content":"{\""},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":1,"delta":{"role":"assistant","content":"","refusal":null},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":1,"delta":{"content":"{\""},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":2,"delta":{"role":"assistant","content":"","refusal":null},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":2,"delta":{"content":"{\""},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":0,"delta":{"content":"city"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":1,"delta":{"content":"city"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":2,"delta":{"content":"city"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":0,"delta":{"content":"\":\""},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":1,"delta":{"content":"\":\""},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":2,"delta":{"content":"\":\""},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":0,"delta":{"content":"San"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":1,"delta":{"content":"San"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":2,"delta":{"content":"San"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":0,"delta":{"content":" Francisco"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":1,"delta":{"content":" Francisco"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":2,"delta":{"content":" Francisco"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":0,"delta":{"content":"\",\""},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":1,"delta":{"content":"\",\""},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":2,"delta":{"content":"\",\""},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":0,"delta":{"content":"temperature"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":0,"delta":{"content":"\":"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":1,"delta":{"content":"temperature"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":1,"delta":{"content":"\":"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":2,"delta":{"content":"temperature"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":2,"delta":{"content":"\":"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":0,"delta":{"content":"65"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":0,"delta":{"content":",\""},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":1,"delta":{"content":"61"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":1,"delta":{"content":",\""},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":2,"delta":{"content":"59"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":2,"delta":{"content":",\""},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":0,"delta":{"content":"units"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":1,"delta":{"content":"units"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":2,"delta":{"content":"units"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":0,"delta":{"content":"\":\""},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":1,"delta":{"content":"\":\""},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":2,"delta":{"content":"\":\""},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":0,"delta":{"content":"f"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":1,"delta":{"content":"f"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":2,"delta":{"content":"f"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":0,"delta":{"content":"\"}"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":1,"delta":{"content":"\"}"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":2,"delta":{"content":"\"}"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":0,"delta":{},"logprobs":null,"finish_reason":"stop"}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":1,"delta":{},"logprobs":null,"finish_reason":"stop"}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[{"index":2,"delta":{},"logprobs":null,"finish_reason":"stop"}]}
++
++data: {"id":"chatcmpl-ABfw2KKFuVXmEJgVwYfBvejMAdWtq","object":"chat.completion.chunk","created":1727346170,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_b40fb1c6fb","choices":[],"usage":{"prompt_tokens":79,"completion_tokens":42,"total_tokens":121,"completion_tokens_details":{"reasoning_tokens":0}}}
++
++data: [DONE]
++
+diff --git a/scripts/fixtures/streaming/openai-chat/parallel-tool-calls.response.json b/scripts/fixtures/streaming/openai-chat/parallel-tool-calls.response.json
+new file mode 100644
+index 0000000..b9fd5dc
+--- /dev/null
++++ b/scripts/fixtures/streaming/openai-chat/parallel-tool-calls.response.json
+@@ -0,0 +1,42 @@
++{
++  "id": "chatcmpl-ABfwAwrNePHUgBBezonVC6MX3zd63",
++  "choices": [
++    {
++      "finish_reason": "tool_calls",
++      "index": 0,
++      "message": {
++        "role": "assistant",
++        "tool_calls": [
++          {
++            "id": "call_JMW1whyEaYG438VE1OIflxA2",
++            "function": {
++              "arguments": "{\"city\": \"Edinburgh\", \"country\": \"GB\", \"units\": \"c\"}",
++              "name": "GetWeatherArgs"
++            },
++            "type": "function"
++          },
++          {
++            "id": "call_DNYTawLBoN8fj3KN6qU9N1Ou",
++            "function": {
++              "arguments": "{\"ticker\": \"AAPL\", \"exchange\": \"NASDAQ\"}",
++              "name": "get_stock_price"
++            },
++            "type": "function"
++          }
++        ]
++      }
++    }
++  ],
++  "created": 1727346178,
++  "model": "gpt-4o-2024-08-06",
++  "object": "chat.completion",
++  "system_fingerprint": "fp_5050236cbd",
++  "usage": {
++    "completion_tokens": 60,
++    "prompt_tokens": 149,
++    "total_tokens": 209,
++    "completion_tokens_details": {
++      "reasoning_tokens": 0
++    }
++  }
++}
+diff --git a/scripts/fixtures/streaming/openai-chat/parallel-tool-calls.sse b/scripts/fixtures/streaming/openai-chat/parallel-tool-calls.sse
+new file mode 100644
+index 0000000..3b111d5
+--- /dev/null
++++ b/scripts/fixtures/streaming/openai-chat/parallel-tool-calls.sse
+@@ -0,0 +1,52 @@
++data: {"id":"chatcmpl-ABfwAwrNePHUgBBezonVC6MX3zd63","object":"chat.completion.chunk","created":1727346178,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"role":"assistant","content":null},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfwAwrNePHUgBBezonVC6MX3zd63","object":"chat.completion.chunk","created":1727346178,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_JMW1whyEaYG438VE1OIflxA2","type":"function","function":{"name":"GetWeatherArgs","arguments":""}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfwAwrNePHUgBBezonVC6MX3zd63","object":"chat.completion.chunk","created":1727346178,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\"ci"}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfwAwrNePHUgBBezonVC6MX3zd63","object":"chat.completion.chunk","created":1727346178,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"ty\": "}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfwAwrNePHUgBBezonVC6MX3zd63","object":"chat.completion.chunk","created":1727346178,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"Edinb"}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfwAwrNePHUgBBezonVC6MX3zd63","object":"chat.completion.chunk","created":1727346178,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"urgh"}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfwAwrNePHUgBBezonVC6MX3zd63","object":"chat.completion.chunk","created":1727346178,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\", \"c"}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfwAwrNePHUgBBezonVC6MX3zd63","object":"chat.completion.chunk","created":1727346178,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"ountry"}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfwAwrNePHUgBBezonVC6MX3zd63","object":"chat.completion.chunk","created":1727346178,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\": \""}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfwAwrNePHUgBBezonVC6MX3zd63","object":"chat.completion.chunk","created":1727346178,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"GB\", "}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfwAwrNePHUgBBezonVC6MX3zd63","object":"chat.completion.chunk","created":1727346178,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"units"}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfwAwrNePHUgBBezonVC6MX3zd63","object":"chat.completion.chunk","created":1727346178,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\": \""}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfwAwrNePHUgBBezonVC6MX3zd63","object":"chat.completion.chunk","created":1727346178,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"c\"}"}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfwAwrNePHUgBBezonVC6MX3zd63","object":"chat.completion.chunk","created":1727346178,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"id":"call_DNYTawLBoN8fj3KN6qU9N1Ou","type":"function","function":{"name":"get_stock_price","arguments":""}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfwAwrNePHUgBBezonVC6MX3zd63","object":"chat.completion.chunk","created":1727346178,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"function":{"arguments":"{\"ti"}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfwAwrNePHUgBBezonVC6MX3zd63","object":"chat.completion.chunk","created":1727346178,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"function":{"arguments":"cker\""}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfwAwrNePHUgBBezonVC6MX3zd63","object":"chat.completion.chunk","created":1727346178,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"function":{"arguments":": \"AAP"}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfwAwrNePHUgBBezonVC6MX3zd63","object":"chat.completion.chunk","created":1727346178,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"function":{"arguments":"L\", "}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfwAwrNePHUgBBezonVC6MX3zd63","object":"chat.completion.chunk","created":1727346178,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"function":{"arguments":"\"exch"}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfwAwrNePHUgBBezonVC6MX3zd63","object":"chat.completion.chunk","created":1727346178,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"function":{"arguments":"ange\":"}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfwAwrNePHUgBBezonVC6MX3zd63","object":"chat.completion.chunk","created":1727346178,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"function":{"arguments":" \"NA"}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfwAwrNePHUgBBezonVC6MX3zd63","object":"chat.completion.chunk","created":1727346178,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"function":{"arguments":"SDAQ\""}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfwAwrNePHUgBBezonVC6MX3zd63","object":"chat.completion.chunk","created":1727346178,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"function":{"arguments":"}"}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfwAwrNePHUgBBezonVC6MX3zd63","object":"chat.completion.chunk","created":1727346178,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{},"logprobs":null,"finish_reason":"tool_calls"}]}
++
++data: {"id":"chatcmpl-ABfwAwrNePHUgBBezonVC6MX3zd63","object":"chat.completion.chunk","created":1727346178,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[],"usage":{"prompt_tokens":149,"completion_tokens":60,"total_tokens":209,"completion_tokens_details":{"reasoning_tokens":0}}}
++
++data: [DONE]
++
+diff --git a/scripts/fixtures/streaming/openai-chat/refusal.response.json b/scripts/fixtures/streaming/openai-chat/refusal.response.json
+new file mode 100644
+index 0000000..58c764d
+--- /dev/null
++++ b/scripts/fixtures/streaming/openai-chat/refusal.response.json
+@@ -0,0 +1,25 @@
++{
++  "id": "chatcmpl-ABfw4IfQfCCrcuybFm41wJyxjbkz7",
++  "choices": [
++    {
++      "finish_reason": "stop",
++      "index": 0,
++      "message": {
++        "refusal": "I'm sorry, I can't assist with that request.",
++        "role": "assistant"
++      }
++    }
++  ],
++  "created": 1727346172,
++  "model": "gpt-4o-2024-08-06",
++  "object": "chat.completion",
++  "system_fingerprint": "fp_5050236cbd",
++  "usage": {
++    "completion_tokens": 11,
++    "prompt_tokens": 79,
++    "total_tokens": 90,
++    "completion_tokens_details": {
++      "reasoning_tokens": 0
++    }
++  }
++}
+diff --git a/scripts/fixtures/streaming/openai-chat/refusal.sse b/scripts/fixtures/streaming/openai-chat/refusal.sse
+new file mode 100644
+index 0000000..49c6dce
+--- /dev/null
++++ b/scripts/fixtures/streaming/openai-chat/refusal.sse
+@@ -0,0 +1,28 @@
++data: {"id":"chatcmpl-ABfw4IfQfCCrcuybFm41wJyxjbkz7","object":"chat.completion.chunk","created":1727346172,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"role":"assistant","content":null,"refusal":""},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw4IfQfCCrcuybFm41wJyxjbkz7","object":"chat.completion.chunk","created":1727346172,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"refusal":"I'm"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw4IfQfCCrcuybFm41wJyxjbkz7","object":"chat.completion.chunk","created":1727346172,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"refusal":" sorry"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw4IfQfCCrcuybFm41wJyxjbkz7","object":"chat.completion.chunk","created":1727346172,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"refusal":","},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw4IfQfCCrcuybFm41wJyxjbkz7","object":"chat.completion.chunk","created":1727346172,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"refusal":" I"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw4IfQfCCrcuybFm41wJyxjbkz7","object":"chat.completion.chunk","created":1727346172,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"refusal":" can't"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw4IfQfCCrcuybFm41wJyxjbkz7","object":"chat.completion.chunk","created":1727346172,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"refusal":" assist"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw4IfQfCCrcuybFm41wJyxjbkz7","object":"chat.completion.chunk","created":1727346172,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"refusal":" with"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw4IfQfCCrcuybFm41wJyxjbkz7","object":"chat.completion.chunk","created":1727346172,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"refusal":" that"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw4IfQfCCrcuybFm41wJyxjbkz7","object":"chat.completion.chunk","created":1727346172,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"refusal":" request"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw4IfQfCCrcuybFm41wJyxjbkz7","object":"chat.completion.chunk","created":1727346172,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"refusal":"."},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw4IfQfCCrcuybFm41wJyxjbkz7","object":"chat.completion.chunk","created":1727346172,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{},"logprobs":null,"finish_reason":"stop"}]}
++
++data: {"id":"chatcmpl-ABfw4IfQfCCrcuybFm41wJyxjbkz7","object":"chat.completion.chunk","created":1727346172,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[],"usage":{"prompt_tokens":79,"completion_tokens":11,"total_tokens":90,"completion_tokens_details":{"reasoning_tokens":0}}}
++
++data: [DONE]
++
+diff --git a/scripts/fixtures/streaming/openai-chat/text.response.json b/scripts/fixtures/streaming/openai-chat/text.response.json
+new file mode 100644
+index 0000000..b8c0b43
+--- /dev/null
++++ b/scripts/fixtures/streaming/openai-chat/text.response.json
+@@ -0,0 +1,25 @@
++{
++  "id": "chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL",
++  "choices": [
++    {
++      "finish_reason": "stop",
++      "index": 0,
++      "message": {
++        "content": "I'm unable to provide real-time weather updates. To get the current weather in San Francisco, I recommend checking a reliable weather website or a weather app.",
++        "role": "assistant"
++      }
++    }
++  ],
++  "created": 1727346168,
++  "model": "gpt-4o-2024-08-06",
++  "object": "chat.completion",
++  "system_fingerprint": "fp_5050236cbd",
++  "usage": {
++    "completion_tokens": 30,
++    "prompt_tokens": 14,
++    "total_tokens": 44,
++    "completion_tokens_details": {
++      "reasoning_tokens": 0
++    }
++  }
++}
+diff --git a/scripts/fixtures/streaming/openai-chat/text.sse b/scripts/fixtures/streaming/openai-chat/text.sse
+new file mode 100644
+index 0000000..b68ca8a
+--- /dev/null
++++ b/scripts/fixtures/streaming/openai-chat/text.sse
+@@ -0,0 +1,68 @@
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"role":"assistant","content":"","refusal":null},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":"I'm"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":" unable"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":" to"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":" provide"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":" real"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":"-time"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":" weather"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":" updates"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":"."},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":" To"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":" get"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":" the"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":" current"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":" weather"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":" in"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":" San"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":" Francisco"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":","},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":" I"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":" recommend"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":" checking"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":" a"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":" reliable"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":" weather"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":" website"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":" or"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":" a"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":" weather"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":" app"},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{"content":"."},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[{"index":0,"delta":{},"logprobs":null,"finish_reason":"stop"}]}
++
++data: {"id":"chatcmpl-ABfw031mOJeYCSHe4yI2ZjOA6kMJL","object":"chat.completion.chunk","created":1727346168,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_5050236cbd","choices":[],"usage":{"prompt_tokens":14,"completion_tokens":30,"total_tokens":44,"completion_tokens_details":{"reasoning_tokens":0}}}
++
++data: [DONE]
++
+diff --git a/scripts/fixtures/streaming/openai-chat/tool-call.response.json b/scripts/fixtures/streaming/openai-chat/tool-call.response.json
+new file mode 100644
+index 0000000..d68c376
+--- /dev/null
++++ b/scripts/fixtures/streaming/openai-chat/tool-call.response.json
+@@ -0,0 +1,34 @@
++{
++  "id": "chatcmpl-ABfw8AOXnoa2kzy11vVTSjuQhHCQr",
++  "choices": [
++    {
++      "finish_reason": "tool_calls",
++      "index": 0,
++      "message": {
++        "role": "assistant",
++        "tool_calls": [
++          {
++            "id": "call_c91SqDXlYFuETYv8mUHzz6pp",
++            "function": {
++              "arguments": "{\"city\":\"Edinburgh\",\"country\":\"UK\",\"units\":\"c\"}",
++              "name": "GetWeatherArgs"
++            },
++            "type": "function"
++          }
++        ]
++      }
++    }
++  ],
++  "created": 1727346176,
++  "model": "gpt-4o-2024-08-06",
++  "object": "chat.completion",
++  "system_fingerprint": "fp_7568d46099",
++  "usage": {
++    "completion_tokens": 24,
++    "prompt_tokens": 76,
++    "total_tokens": 100,
++    "completion_tokens_details": {
++      "reasoning_tokens": 0
++    }
++  }
++}
+diff --git a/scripts/fixtures/streaming/openai-chat/tool-call.sse b/scripts/fixtures/streaming/openai-chat/tool-call.sse
+new file mode 100644
+index 0000000..f20333f
+--- /dev/null
++++ b/scripts/fixtures/streaming/openai-chat/tool-call.sse
+@@ -0,0 +1,36 @@
++data: {"id":"chatcmpl-ABfw8AOXnoa2kzy11vVTSjuQhHCQr","object":"chat.completion.chunk","created":1727346176,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_7568d46099","choices":[{"index":0,"delta":{"role":"assistant","content":null,"tool_calls":[{"index":0,"id":"call_c91SqDXlYFuETYv8mUHzz6pp","type":"function","function":{"name":"GetWeatherArgs","arguments":""}}],"refusal":null},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw8AOXnoa2kzy11vVTSjuQhHCQr","object":"chat.completion.chunk","created":1727346176,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_7568d46099","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\""}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw8AOXnoa2kzy11vVTSjuQhHCQr","object":"chat.completion.chunk","created":1727346176,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_7568d46099","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"city"}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw8AOXnoa2kzy11vVTSjuQhHCQr","object":"chat.completion.chunk","created":1727346176,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_7568d46099","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\":\""}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw8AOXnoa2kzy11vVTSjuQhHCQr","object":"chat.completion.chunk","created":1727346176,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_7568d46099","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"Ed"}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw8AOXnoa2kzy11vVTSjuQhHCQr","object":"chat.completion.chunk","created":1727346176,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_7568d46099","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"inburgh"}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw8AOXnoa2kzy11vVTSjuQhHCQr","object":"chat.completion.chunk","created":1727346176,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_7568d46099","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\",\""}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw8AOXnoa2kzy11vVTSjuQhHCQr","object":"chat.completion.chunk","created":1727346176,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_7568d46099","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"country"}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw8AOXnoa2kzy11vVTSjuQhHCQr","object":"chat.completion.chunk","created":1727346176,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_7568d46099","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\":\""}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw8AOXnoa2kzy11vVTSjuQhHCQr","object":"chat.completion.chunk","created":1727346176,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_7568d46099","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"UK"}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw8AOXnoa2kzy11vVTSjuQhHCQr","object":"chat.completion.chunk","created":1727346176,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_7568d46099","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\",\""}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw8AOXnoa2kzy11vVTSjuQhHCQr","object":"chat.completion.chunk","created":1727346176,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_7568d46099","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"units"}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw8AOXnoa2kzy11vVTSjuQhHCQr","object":"chat.completion.chunk","created":1727346176,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_7568d46099","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\":\""}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw8AOXnoa2kzy11vVTSjuQhHCQr","object":"chat.completion.chunk","created":1727346176,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_7568d46099","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"c"}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw8AOXnoa2kzy11vVTSjuQhHCQr","object":"chat.completion.chunk","created":1727346176,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_7568d46099","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"}"}}]},"logprobs":null,"finish_reason":null}]}
++
++data: {"id":"chatcmpl-ABfw8AOXnoa2kzy11vVTSjuQhHCQr","object":"chat.completion.chunk","created":1727346176,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_7568d46099","choices":[{"index":0,"delta":{},"logprobs":null,"finish_reason":"tool_calls"}]}
++
++data: {"id":"chatcmpl-ABfw8AOXnoa2kzy11vVTSjuQhHCQr","object":"chat.completion.chunk","created":1727346176,"model":"gpt-4o-2024-08-06","system_fingerprint":"fp_7568d46099","choices":[],"usage":{"prompt_tokens":76,"completion_tokens":24,"total_tokens":100,"completion_tokens_details":{"reasoning_tokens":0}}}
++
++data: [DONE]
++
+diff --git a/scripts/fixtures/streaming/openai-responses/function-call.response.json b/scripts/fixtures/streaming/openai-responses/function-call.response.json
+new file mode 100644
+index 0000000..5d015c7
+--- /dev/null
++++ b/scripts/fixtures/streaming/openai-responses/function-call.response.json
+@@ -0,0 +1,71 @@
++{
++  "id": "resp_fc_1",
++  "object": "response",
++  "created_at": 1764547200,
++  "model": "gpt-5.4-mini-2026-03-05",
++  "parallel_tool_calls": true,
++  "tool_choice": "auto",
++  "tools": [
++    {
++      "type": "function",
++      "name": "get_reservation_details",
++      "description": "Get reservation details.",
++      "parameters": {
++        "type": "object",
++        "properties": {
++          "reservation_id": {
++            "type": "string"
++          }
++        },
++        "required": [
++          "reservation_id"
++        ],
++        "additionalProperties": false
++      },
++      "strict": true
++    }
++  ],
++  "temperature": 1.0,
++  "top_p": 1.0,
++  "text": {
++    "format": {
++      "type": "text"
++    }
++  },
++  "truncation": "disabled",
++  "store": true,
++  "metadata": {},
++  "error": null,
++  "incomplete_details": null,
++  "instructions": null,
++  "max_output_tokens": null,
++  "previous_response_id": null,
++  "reasoning": {
++    "effort": null,
++    "summary": null
++  },
++  "service_tier": "default",
++  "user": null,
++  "status": "completed",
++  "output": [
++    {
++      "type": "function_call",
++      "id": "fc_123abc",
++      "call_id": "call_Zx81",
++      "name": "get_reservation_details",
++      "arguments": "{\"reservation_id\":\"ZFA04Y\"}",
++      "status": "completed"
++    }
++  ],
++  "usage": {
++    "input_tokens": 88,
++    "input_tokens_details": {
++      "cached_tokens": 64
++    },
++    "output_tokens": 21,
++    "output_tokens_details": {
++      "reasoning_tokens": 0
++    },
++    "total_tokens": 109
++  }
++}
+diff --git a/scripts/fixtures/streaming/openai-responses/function-call.sse b/scripts/fixtures/streaming/openai-responses/function-call.sse
+new file mode 100644
+index 0000000..fbc128a
+--- /dev/null
++++ b/scripts/fixtures/streaming/openai-responses/function-call.sse
+@@ -0,0 +1,36 @@
++event: response.created
++data: {"type":"response.created","response":{"id":"resp_fc_1","object":"response","created_at":1764547200,"model":"gpt-5.4-mini-2026-03-05","parallel_tool_calls":true,"tool_choice":"auto","tools":[{"type":"function","name":"get_reservation_details","description":"Get reservation details.","parameters":{"type":"object","properties":{"reservation_id":{"type":"string"}},"required":["reservation_id"],"additionalProperties":false},"strict":true}],"temperature":1.0,"top_p":1.0,"text":{"format":{"type":"text"}},"truncation":"disabled","store":true,"metadata":{},"error":null,"incomplete_details":null,"instructions":null,"max_output_tokens":null,"previous_response_id":null,"reasoning":{"effort":null,"summary":null},"service_tier":"default","user":null,"status":"in_progress","output":[],"usage":null},"sequence_number":0}
++
++event: response.output_item.added
++data: {"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","id":"fc_123abc","call_id":"call_Zx81","name":"get_reservation_details","arguments":"","status":"in_progress"},"sequence_number":1}
++
++event: response.function_call_arguments.delta
++data: {"type":"response.function_call_arguments.delta","item_id":"fc_123abc","output_index":0,"delta":"{\"","sequence_number":2}
++
++event: response.function_call_arguments.delta
++data: {"type":"response.function_call_arguments.delta","item_id":"fc_123abc","output_index":0,"delta":"reservation","sequence_number":3}
++
++event: response.function_call_arguments.delta
++data: {"type":"response.function_call_arguments.delta","item_id":"fc_123abc","output_index":0,"delta":"_id","sequence_number":4}
++
++event: response.function_call_arguments.delta
++data: {"type":"response.function_call_arguments.delta","item_id":"fc_123abc","output_index":0,"delta":"\":\"","sequence_number":5}
++
++event: response.function_call_arguments.delta
++data: {"type":"response.function_call_arguments.delta","item_id":"fc_123abc","output_index":0,"delta":"ZFA","sequence_number":6}
++
++event: response.function_call_arguments.delta
++data: {"type":"response.function_call_arguments.delta","item_id":"fc_123abc","output_index":0,"delta":"04Y","sequence_number":7}
++
++event: response.function_call_arguments.delta
++data: {"type":"response.function_call_arguments.delta","item_id":"fc_123abc","output_index":0,"delta":"\"}","sequence_number":8}
++
++event: response.function_call_arguments.done
++data: {"type":"response.function_call_arguments.done","item_id":"fc_123abc","output_index":0,"arguments":"{\"reservation_id\":\"ZFA04Y\"}","sequence_number":9}
++
++event: response.output_item.done
++data: {"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","id":"fc_123abc","call_id":"call_Zx81","name":"get_reservation_details","arguments":"{\"reservation_id\":\"ZFA04Y\"}","status":"completed"},"sequence_number":10}
++
++event: response.completed
++data: {"type":"response.completed","response":{"id":"resp_fc_1","object":"response","created_at":1764547200,"model":"gpt-5.4-mini-2026-03-05","parallel_tool_calls":true,"tool_choice":"auto","tools":[{"type":"function","name":"get_reservation_details","description":"Get reservation details.","parameters":{"type":"object","properties":{"reservation_id":{"type":"string"}},"required":["reservation_id"],"additionalProperties":false},"strict":true}],"temperature":1.0,"top_p":1.0,"text":{"format":{"type":"text"}},"truncation":"disabled","store":true,"metadata":{},"error":null,"incomplete_details":null,"instructions":null,"max_output_tokens":null,"previous_response_id":null,"reasoning":{"effort":null,"summary":null},"service_tier":"default","user":null,"status":"completed","output":[{"type":"function_call","id":"fc_123abc","call_id":"call_Zx81","name":"get_reservation_details","arguments":"{\"reservation_id\":\"ZFA04Y\"}","status":"completed"}],"usage":{"input_tokens":88,"input_tokens_details":{"cached_tokens":64},"output_tokens":21,"output_tokens_details":{"reasoning_tokens":0},"total_tokens":109}},"sequence_number":11}
++
+diff --git a/scripts/fixtures/streaming/openai-responses/incomplete.response.json b/scripts/fixtures/streaming/openai-responses/incomplete.response.json
+new file mode 100644
+index 0000000..a9e2c28
+--- /dev/null
++++ b/scripts/fixtures/streaming/openai-responses/incomplete.response.json
+@@ -0,0 +1,60 @@
++{
++  "id": "resp_inc_1",
++  "object": "response",
++  "created_at": 1764547200,
++  "model": "gpt-5.4-mini-2026-03-05",
++  "parallel_tool_calls": true,
++  "tool_choice": "auto",
++  "tools": [],
++  "temperature": 1.0,
++  "top_p": 1.0,
++  "text": {
++    "format": {
++      "type": "text"
++    }
++  },
++  "truncation": "disabled",
++  "store": true,
++  "metadata": {},
++  "error": null,
++  "incomplete_details": {
++    "reason": "max_output_tokens"
++  },
++  "instructions": null,
++  "max_output_tokens": 16,
++  "previous_response_id": null,
++  "reasoning": {
++    "effort": null,
++    "summary": null
++  },
++  "service_tier": "default",
++  "user": null,
++  "status": "incomplete",
++  "output": [
++    {
++      "type": "message",
++      "id": "msg_inc1",
++      "status": "incomplete",
++      "role": "assistant",
++      "content": [
++        {
++          "type": "output_text",
++          "text": "Baggage allowance depends on",
++          "annotations": [],
++          "logprobs": []
++        }
++      ]
++    }
++  ],
++  "usage": {
++    "input_tokens": 20,
++    "input_tokens_details": {
++      "cached_tokens": 0
++    },
++    "output_tokens": 5,
++    "output_tokens_details": {
++      "reasoning_tokens": 0
++    },
++    "total_tokens": 25
++  }
++}
+diff --git a/scripts/fixtures/streaming/openai-responses/incomplete.sse b/scripts/fixtures/streaming/openai-responses/incomplete.sse
+new file mode 100644
+index 0000000..cd81a18
+--- /dev/null
++++ b/scripts/fixtures/streaming/openai-responses/incomplete.sse
+@@ -0,0 +1,21 @@
++event: response.created
++data: {"type":"response.created","response":{"id":"resp_inc_1","object":"response","created_at":1764547200,"model":"gpt-5.4-mini-2026-03-05","parallel_tool_calls":true,"tool_choice":"auto","tools":[],"temperature":1.0,"top_p":1.0,"text":{"format":{"type":"text"}},"truncation":"disabled","store":true,"metadata":{},"error":null,"incomplete_details":null,"instructions":null,"max_output_tokens":16,"previous_response_id":null,"reasoning":{"effort":null,"summary":null},"service_tier":"default","user":null,"status":"in_progress","output":[],"usage":null},"sequence_number":0}
++
++event: response.output_item.added
++data: {"type":"response.output_item.added","output_index":0,"item":{"type":"message","id":"msg_inc1","status":"in_progress","role":"assistant","content":[]},"sequence_number":1}
++
++event: response.content_part.added
++data: {"type":"response.content_part.added","item_id":"msg_inc1","output_index":0,"content_index":0,"part":{"type":"output_text","text":"","annotations":[],"logprobs":[]},"sequence_number":2}
++
++event: response.output_text.delta
++data: {"type":"response.output_text.delta","item_id":"msg_inc1","output_index":0,"content_index":0,"delta":"Baggage","logprobs":[],"sequence_number":3}
++
++event: response.output_text.delta
++data: {"type":"response.output_text.delta","item_id":"msg_inc1","output_index":0,"content_index":0,"delta":" allowance","logprobs":[],"sequence_number":4}
++
++event: response.output_text.delta
++data: {"type":"response.output_text.delta","item_id":"msg_inc1","output_index":0,"content_index":0,"delta":" depends on","logprobs":[],"sequence_number":5}
++
++event: response.incomplete
++data: {"type":"response.incomplete","response":{"id":"resp_inc_1","object":"response","created_at":1764547200,"model":"gpt-5.4-mini-2026-03-05","parallel_tool_calls":true,"tool_choice":"auto","tools":[],"temperature":1.0,"top_p":1.0,"text":{"format":{"type":"text"}},"truncation":"disabled","store":true,"metadata":{},"error":null,"incomplete_details":{"reason":"max_output_tokens"},"instructions":null,"max_output_tokens":16,"previous_response_id":null,"reasoning":{"effort":null,"summary":null},"service_tier":"default","user":null,"status":"incomplete","output":[{"type":"message","id":"msg_inc1","status":"incomplete","role":"assistant","content":[{"type":"output_text","text":"Baggage allowance depends on","annotations":[],"logprobs":[]}]}],"usage":{"input_tokens":20,"input_tokens_details":{"cached_tokens":0},"output_tokens":5,"output_tokens_details":{"reasoning_tokens":0},"total_tokens":25}},"sequence_number":6}
++
+diff --git a/scripts/fixtures/streaming/openai-responses/text.response.json b/scripts/fixtures/streaming/openai-responses/text.response.json
+new file mode 100644
+index 0000000..58c60e9
+--- /dev/null
++++ b/scripts/fixtures/streaming/openai-responses/text.response.json
+@@ -0,0 +1,58 @@
++{
++  "id": "resp_0a1b2c3d4e5f",
++  "object": "response",
++  "created_at": 1764547200,
++  "model": "gpt-5.4-mini-2026-03-05",
++  "parallel_tool_calls": true,
++  "tool_choice": "auto",
++  "tools": [],
++  "temperature": 1.0,
++  "top_p": 1.0,
++  "text": {
++    "format": {
++      "type": "text"
++    }
++  },
++  "truncation": "disabled",
++  "store": true,
++  "metadata": {},
++  "error": null,
++  "incomplete_details": null,
++  "instructions": null,
++  "max_output_tokens": null,
++  "previous_response_id": null,
++  "reasoning": {
++    "effort": null,
++    "summary": null
++  },
++  "service_tier": "default",
++  "user": null,
++  "status": "completed",
++  "output": [
++    {
++      "type": "message",
++      "id": "msg_9f8e7d",
++      "status": "completed",
++      "role": "assistant",
++      "content": [
++        {
++          "type": "output_text",
++          "text": "Your flight HAT170 departs at 07:15 from gate B12.",
++          "annotations": [],
++          "logprobs": []
++        }
++      ]
++    }
++  ],
++  "usage": {
++    "input_tokens": 37,
++    "input_tokens_details": {
++      "cached_tokens": 0
++    },
++    "output_tokens": 15,
++    "output_tokens_details": {
++      "reasoning_tokens": 0
++    },
++    "total_tokens": 52
++  }
++}
+diff --git a/scripts/fixtures/streaming/openai-responses/text.sse b/scripts/fixtures/streaming/openai-responses/text.sse
+new file mode 100644
+index 0000000..c39fc33
+--- /dev/null
++++ b/scripts/fixtures/streaming/openai-responses/text.sse
+@@ -0,0 +1,39 @@
++event: response.created
++data: {"type":"response.created","response":{"id":"resp_0a1b2c3d4e5f","object":"response","created_at":1764547200,"model":"gpt-5.4-mini-2026-03-05","parallel_tool_calls":true,"tool_choice":"auto","tools":[],"temperature":1.0,"top_p":1.0,"text":{"format":{"type":"text"}},"truncation":"disabled","store":true,"metadata":{},"error":null,"incomplete_details":null,"instructions":null,"max_output_tokens":null,"previous_response_id":null,"reasoning":{"effort":null,"summary":null},"service_tier":"default","user":null,"status":"in_progress","output":[],"usage":null},"sequence_number":0}
++
++event: response.in_progress
++data: {"type":"response.in_progress","response":{"id":"resp_0a1b2c3d4e5f","object":"response","created_at":1764547200,"model":"gpt-5.4-mini-2026-03-05","parallel_tool_calls":true,"tool_choice":"auto","tools":[],"temperature":1.0,"top_p":1.0,"text":{"format":{"type":"text"}},"truncation":"disabled","store":true,"metadata":{},"error":null,"incomplete_details":null,"instructions":null,"max_output_tokens":null,"previous_response_id":null,"reasoning":{"effort":null,"summary":null},"service_tier":"default","user":null,"status":"in_progress","output":[],"usage":null},"sequence_number":1}
++
++event: response.output_item.added
++data: {"type":"response.output_item.added","output_index":0,"item":{"type":"message","id":"msg_9f8e7d","status":"in_progress","role":"assistant","content":[]},"sequence_number":2}
++
++event: response.content_part.added
++data: {"type":"response.content_part.added","item_id":"msg_9f8e7d","output_index":0,"content_index":0,"part":{"type":"output_text","text":"","annotations":[],"logprobs":[]},"sequence_number":3}
++
++event: response.output_text.delta
++data: {"type":"response.output_text.delta","item_id":"msg_9f8e7d","output_index":0,"content_index":0,"delta":"Your flight","logprobs":[],"sequence_number":4}
++
++event: response.output_text.delta
++data: {"type":"response.output_text.delta","item_id":"msg_9f8e7d","output_index":0,"content_index":0,"delta":" HAT170 departs","logprobs":[],"sequence_number":5}
++
++event: response.output_text.delta
++data: {"type":"response.output_text.delta","item_id":"msg_9f8e7d","output_index":0,"content_index":0,"delta":" at 07:15","logprobs":[],"sequence_number":6}
++
++event: response.output_text.delta
++data: {"type":"response.output_text.delta","item_id":"msg_9f8e7d","output_index":0,"content_index":0,"delta":" from gate B12","logprobs":[],"sequence_number":7}
++
++event: response.output_text.delta
++data: {"type":"response.output_text.delta","item_id":"msg_9f8e7d","output_index":0,"content_index":0,"delta":".","logprobs":[],"sequence_number":8}
++
++event: response.output_text.done
++data: {"type":"response.output_text.done","item_id":"msg_9f8e7d","output_index":0,"content_index":0,"text":"Your flight HAT170 departs at 07:15 from gate B12.","logprobs":[],"sequence_number":9}
++
++event: response.content_part.done
++data: {"type":"response.content_part.done","item_id":"msg_9f8e7d","output_index":0,"content_index":0,"part":{"type":"output_text","text":"Your flight HAT170 departs at 07:15 from gate B12.","annotations":[],"logprobs":[]},"sequence_number":10}
++
++event: response.output_item.done
++data: {"type":"response.output_item.done","output_index":0,"item":{"type":"message","id":"msg_9f8e7d","status":"completed","role":"assistant","content":[{"type":"output_text","text":"Your flight HAT170 departs at 07:15 from gate B12.","annotations":[],"logprobs":[]}]},"sequence_number":11}
++
++event: response.completed
++data: {"type":"response.completed","response":{"id":"resp_0a1b2c3d4e5f","object":"response","created_at":1764547200,"model":"gpt-5.4-mini-2026-03-05","parallel_tool_calls":true,"tool_choice":"auto","tools":[],"temperature":1.0,"top_p":1.0,"text":{"format":{"type":"text"}},"truncation":"disabled","store":true,"metadata":{},"error":null,"incomplete_details":null,"instructions":null,"max_output_tokens":null,"previous_response_id":null,"reasoning":{"effort":null,"summary":null},"service_tier":"default","user":null,"status":"completed","output":[{"type":"message","id":"msg_9f8e7d","status":"completed","role":"assistant","content":[{"type":"output_text","text":"Your flight HAT170 departs at 07:15 from gate B12.","annotations":[],"logprobs":[]}]}],"usage":{"input_tokens":37,"input_tokens_details":{"cached_tokens":0},"output_tokens":15,"output_tokens_details":{"reasoning_tokens":0},"total_tokens":52}},"sequence_number":12}
++
+diff --git a/scripts/fixtures/streaming/openai-responses/truncated.expected.json b/scripts/fixtures/streaming/openai-responses/truncated.expected.json
+new file mode 100644
+index 0000000..86b7321
+--- /dev/null
++++ b/scripts/fixtures/streaming/openai-responses/truncated.expected.json
+@@ -0,0 +1,79 @@
++{
++  "id": "resp_7c1d9e2f3a4b",
++  "object": "response",
++  "created_at": 1764547200,
++  "model": "gpt-5.4-mini-2026-03-05",
++  "parallel_tool_calls": true,
++  "tool_choice": "auto",
++  "tools": [
++    {
++      "type": "function",
++      "name": "get_flight_status",
++      "description": "Look up a flight's status.",
++      "parameters": {
++        "type": "object",
++        "properties": {
++          "flight_number": {
++            "type": "string"
++          },
++          "date": {
++            "type": "string"
++          }
++        },
++        "required": [
++          "flight_number",
++          "date"
++        ],
++        "additionalProperties": false
++      },
++      "strict": true
++    }
++  ],
++  "temperature": 1.0,
++  "top_p": 1.0,
++  "text": {
++    "format": {
++      "type": "text"
++    }
++  },
++  "truncation": "disabled",
++  "store": true,
++  "metadata": {},
++  "error": null,
++  "incomplete_details": null,
++  "instructions": null,
++  "max_output_tokens": null,
++  "previous_response_id": null,
++  "reasoning": {
++    "effort": null,
++    "summary": null
++  },
++  "service_tier": "default",
++  "user": null,
++  "status": "in_progress",
++  "output": [
++    {
++      "type": "message",
++      "id": "msg_31a4c5",
++      "status": "completed",
++      "role": "assistant",
++      "content": [
++        {
++          "type": "output_text",
++          "text": "Let me check HAT170 for you.",
++          "annotations": [],
++          "logprobs": []
++        }
++      ]
++    },
++    {
++      "type": "function_call",
++      "id": "fc_5e6f70",
++      "call_id": "call_Qx81",
++      "name": "get_flight_status",
++      "arguments": "{\"flight_number\":\"HAT170\",\"da",
++      "status": "in_progress"
++    }
++  ],
++  "usage": null
++}
+diff --git a/scripts/fixtures/streaming/openai-responses/truncated.sse b/scripts/fixtures/streaming/openai-responses/truncated.sse
+new file mode 100644
+index 0000000..a68d469
+--- /dev/null
++++ b/scripts/fixtures/streaming/openai-responses/truncated.sse
+@@ -0,0 +1,42 @@
++event: response.created
++data: {"type":"response.created","response":{"id":"resp_7c1d9e2f3a4b","object":"response","created_at":1764547200,"model":"gpt-5.4-mini-2026-03-05","parallel_tool_calls":true,"tool_choice":"auto","tools":[{"type":"function","name":"get_flight_status","description":"Look up a flight's status.","parameters":{"type":"object","properties":{"flight_number":{"type":"string"},"date":{"type":"string"}},"required":["flight_number","date"],"additionalProperties":false},"strict":true}],"temperature":1.0,"top_p":1.0,"text":{"format":{"type":"text"}},"truncation":"disabled","store":true,"metadata":{},"error":null,"incomplete_details":null,"instructions":null,"max_output_tokens":null,"previous_response_id":null,"reasoning":{"effort":null,"summary":null},"service_tier":"default","user":null,"status":"in_progress","output":[],"usage":null},"sequence_number":0}
++
++event: response.in_progress
++data: {"type":"response.in_progress","response":{"id":"resp_7c1d9e2f3a4b","object":"response","created_at":1764547200,"model":"gpt-5.4-mini-2026-03-05","parallel_tool_calls":true,"tool_choice":"auto","tools":[{"type":"function","name":"get_flight_status","description":"Look up a flight's status.","parameters":{"type":"object","properties":{"flight_number":{"type":"string"},"date":{"type":"string"}},"required":["flight_number","date"],"additionalProperties":false},"strict":true}],"temperature":1.0,"top_p":1.0,"text":{"format":{"type":"text"}},"truncation":"disabled","store":true,"metadata":{},"error":null,"incomplete_details":null,"instructions":null,"max_output_tokens":null,"previous_response_id":null,"reasoning":{"effort":null,"summary":null},"service_tier":"default","user":null,"status":"in_progress","output":[],"usage":null},"sequence_number":1}
++
++event: response.output_item.added
++data: {"type":"response.output_item.added","output_index":0,"item":{"type":"message","id":"msg_31a4c5","status":"in_progress","role":"assistant","content":[]},"sequence_number":2}
++
++event: response.content_part.added
++data: {"type":"response.content_part.added","item_id":"msg_31a4c5","output_index":0,"content_index":0,"part":{"type":"output_text","text":"","annotations":[],"logprobs":[]},"sequence_number":3}
++
++event: response.output_text.delta
++data: {"type":"response.output_text.delta","item_id":"msg_31a4c5","output_index":0,"content_index":0,"delta":"Let me check","logprobs":[],"sequence_number":4}
++
++event: response.output_text.delta
++data: {"type":"response.output_text.delta","item_id":"msg_31a4c5","output_index":0,"content_index":0,"delta":" HAT170","logprobs":[],"sequence_number":5}
++
++event: response.output_text.delta
++data: {"type":"response.output_text.delta","item_id":"msg_31a4c5","output_index":0,"content_index":0,"delta":" for you.","logprobs":[],"sequence_number":6}
++
++event: response.output_text.done
++data: {"type":"response.output_text.done","item_id":"msg_31a4c5","output_index":0,"content_index":0,"text":"Let me check HAT170 for you.","logprobs":[],"sequence_number":7}
++
++event: response.content_part.done
++data: {"type":"response.content_part.done","item_id":"msg_31a4c5","output_index":0,"content_index":0,"part":{"type":"output_text","text":"Let me check HAT170 for you.","annotations":[],"logprobs":[]},"sequence_number":8}
++
++event: response.output_item.done
++data: {"type":"response.output_item.done","output_index":0,"item":{"type":"message","id":"msg_31a4c5","status":"completed","role":"assistant","content":[{"type":"output_text","text":"Let me check HAT170 for you.","annotations":[],"logprobs":[]}]},"sequence_number":9}
++
++event: response.output_item.added
++data: {"type":"response.output_item.added","output_index":1,"item":{"type":"function_call","id":"fc_5e6f70","call_id":"call_Qx81","name":"get_flight_status","arguments":"","status":"in_progress"},"sequence_number":10}
++
++event: response.function_call_arguments.delta
++data: {"type":"response.function_call_arguments.delta","item_id":"fc_5e6f70","output_index":1,"delta":"{\"flight_","sequence_number":11}
++
++event: response.function_call_arguments.delta
++data: {"type":"response.function_call_arguments.delta","item_id":"fc_5e6f70","output_index":1,"delta":"number\":\"HAT","sequence_number":12}
++
++event: response.function_call_arguments.delta
++data: {"type":"response.function_call_arguments.delta","item_id":"fc_5e6f70","output_index":1,"delta":"170\",\"da","sequence_number":13}
++
+-- 
+2.50.1 (Apple Git-155)
+

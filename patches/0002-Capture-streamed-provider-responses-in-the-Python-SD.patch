@@ -1,0 +1,2130 @@
+From e9553444fa3181ef094bf9c93e065a92fa8e8b47 Mon Sep 17 00:00:00 2001
+From: i-shantt <164677846+i-shantt@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 00:59:38 -0800
+Subject: [PATCH 2/4] Capture streamed provider responses in the Python SDK
+
+- Observe the provider's own stream object in place (openai/anthropic
+  Stream and AsyncStream, the *StreamManager helpers, Gemini stream
+  generators, Bedrock event streams) so the app keeps the same object
+  and helpers, with no read-ahead or buffering. If a hook cannot be
+  installed, the call is recorded as before.
+- Rebuild the non-streamed response from the chunks the app reads (text,
+  refusals, thinking, citations, tool calls with JSON arguments assembled
+  from deltas) and normalize usage with the existing helpers.
+- Finish the span when the stream ends and record attributes.stream timing:
+  timeToFirstChunkMs, timeToFirstTokenMs, chunks, finishReason, end.
+- Record early close, cancellation, mid-stream errors and dropped streams as
+  partial or failed spans; defer garbage-collection finishes to a safe point.
+  A stream manager that is never entered records end "not_sent".
+- Keep a trace open until its last stream finishes when the run scope exits
+  first; implicit traces end with the stream. close()/aclose() finish open
+  stream spans as partial (end "open") and export their traces.
+---
+ .../papaya-ai-python/src/papaya_ai/core.py    | 168 ++-
+ .../src/papaya_ai/streaming.py                | 970 ++++++++++++++++++
+ .../papaya-ai-python/tests/test_streaming.py  | 859 ++++++++++++++++
+ 3 files changed, 1974 insertions(+), 23 deletions(-)
+ create mode 100644 packages/papaya-ai-python/src/papaya_ai/streaming.py
+ create mode 100644 packages/papaya-ai-python/tests/test_streaming.py
+
+diff --git a/packages/papaya-ai-python/src/papaya_ai/core.py b/packages/papaya-ai-python/src/papaya_ai/core.py
+index 3406f59..8d00df8 100644
+--- a/packages/papaya-ai-python/src/papaya_ai/core.py
++++ b/packages/papaya-ai-python/src/papaya_ai/core.py
+@@ -19,6 +19,7 @@ from typing import Any, Callable, Literal
+ from .version import __version__
+ from .exporter import PapayaCaptureError, _PapayaExporter, _default_transport_for
+ from .multipart import PapayaMultipartRequester, _PapayaMultipartTransport
++from .streaming import _StreamRecorder, instrument_stream
+ 
+ CaptureMode = Literal["metadata", "redacted", "full"]
+ SpanStatus = Literal["success", "failed", "partial", "unknown"]
+@@ -662,6 +663,11 @@ class Papaya:
+         self._span_owners: dict[int, int] = {}
+         self._capture_lock = threading.RLock()
+         self._admission_closed = False
++        # Streamed provider calls still being read, per trace, and streams whose
++        # owner was garbage collected (finished at the next safe point).
++        self._open_streams: dict[int, int] = {}
++        self._open_recorders: set[_StreamRecorder] = set()
++        self._deferred_streams: deque[tuple[_StreamRecorder, str]] = deque()
+         self._exporter = _PapayaExporter(api_key=self.api_key, endpoint=self.endpoint, transport=self.transport,
+             max_pending_batches=max_pending_batches, max_pending_bytes=max_pending_bytes,
+             max_retry_age=max_retry_age, max_attempts=max_attempts, retry_base=retry_base,
+@@ -683,6 +689,7 @@ class Papaya:
+         return PapayaCaptureError(code)
+ 
+     def _remove_active(self, trace: dict[str, Any]) -> None:
++        self._open_streams.pop(id(trace), None)
+         owned = self._active.pop(id(trace), None)
+         if owned:
+             for span_id in owned["spans"]:
+@@ -831,24 +838,34 @@ class Papaya:
+             root = trace["spans"][0]
+             self.finish_span(root, status, output_value=output_value, output_payload=output_payload,
+                              usage=usage, model_used=model_used, error=error, ended_at=ended_at)
+-            # A final whole-trace validation covers direct manual edits as well.
+-            encoded = _json_bytes(trace)
+-            size = len(encoded)
+-            previous = self._active[id(trace)]["size"]
+-            if size > self.max_trace_bytes:
+-                raise self._capture_error("trace_bytes_capacity", size=size)
+-            self._check_capture_capacity(size=size - previous)
+-            frozen = json.loads(encoded)
+-            self._remove_active(trace)
+-            self._completed.append(frozen)
+-            self._completed_sizes.append(size)
+-            self._exporter.update_active(*self._active_totals())
++            if self._open_streams.get(id(trace)):
++                # A streamed response from this trace is still being read (for
++                # example, returned from the run to a streaming HTTP response).
++                # The trace is frozen when its last stream finishes.
++                self._active[id(trace)]["awaitingStreams"] = True
++                return
++            self._complete_trace(trace)
+         except Exception as failure:
+             self._remove_active(trace)
+             if isinstance(failure, PapayaCaptureError):
+                 raise
+             raise self._capture_error("serialization_failed", capture=True) from None
+ 
++    def _complete_trace(self, trace: dict[str, Any]) -> None:
++        # Freezes a finished trace for export. Caller holds the capture lock.
++        # A final whole-trace validation covers direct manual edits as well.
++        encoded = _json_bytes(trace)
++        size = len(encoded)
++        previous = self._active[id(trace)]["size"]
++        if size > self.max_trace_bytes:
++            raise self._capture_error("trace_bytes_capacity", size=size)
++        self._check_capture_capacity(size=size - previous)
++        frozen = json.loads(encoded)
++        self._remove_active(trace)
++        self._completed.append(frozen)
++        self._completed_sizes.append(size)
++        self._exporter.update_active(*self._active_totals())
++
+     @_capture_locked
+     def start_span(
+         self,
+@@ -902,6 +919,7 @@ class Papaya:
+         kwargs: dict[str, Any],
+         wrapper_options: dict[str, Any] | None = None,
+     ) -> Any:
++        self._finish_deferred_streams()
+         try:
+             provider_args, provider_kwargs, call_options = _provider_args_and_options(args, kwargs)
+         except Exception as failure:
+@@ -945,27 +963,97 @@ class Papaya:
+         except Exception as failure:
+             self._telemetry_failure(failure, trace)
+ 
+-        def finish(status: SpanStatus, result: Any | None = None, error: BaseException | Any | None = None) -> None:
++        def note_diagnostics(codes: list[str]) -> None:
++            if codes:
++                # Discovery limits do not reject an otherwise valid trace.
++                # Use the existing bounded diagnostic queue without changing
++                # rejected/capture-failed accounting or exposing payloads.
++                with self._exporter.condition:
++                    for code in codes:
++                        self._exporter._diagnostics.append({"code": code, "traces": 1, "bytes": 0})
++                    self._exporter._changed()
++
++        def finish(status: SpanStatus, result: Any | None = None, error: BaseException | Any | None = None,
++                   attributes: dict[str, Any] | None = None, ended_at: str | None = None) -> None:
+             if span is None:
+                 return
+             try:
+                 usage_diagnostics: list[str] = []
+                 usage = _usage_from_result(result, diagnostics=usage_diagnostics)
+-                if usage_diagnostics:
+-                    # Discovery limits do not reject an otherwise valid trace.
+-                    # Use the existing bounded diagnostic queue without changing
+-                    # rejected/capture-failed accounting or exposing payloads.
+-                    with self._exporter.condition:
+-                        for code in usage_diagnostics:
+-                            self._exporter._diagnostics.append({"code": code, "traces": 1, "bytes": 0})
+-                        self._exporter._changed()
++                note_diagnostics(usage_diagnostics)
++                if attributes:
++                    span["attributes"] = {**span.get("attributes", {}), **attributes}
+                 self.finish_span(span, status, output_value=result, usage=usage,
+-                                 model_used=_model_from_result(result) or model, error=error)
++                                 model_used=_model_from_result(result) or model, error=error, ended_at=ended_at)
+                 if finish_trace:
+-                    self.finish_trace(trace, status, output_value=result, error=error)
++                    self.finish_trace(trace, status, output_value=result, error=error, ended_at=ended_at)
+             except Exception as failure:
+                 self._telemetry_failure(failure, trace)
+ 
++        def finish_stream(recorder: _StreamRecorder, end: str, error: Any) -> None:
++            with self._capture_lock:
++                self._open_recorders.discard(recorder)
++                remaining = self._open_streams.get(id(trace), 0) - 1
++                if remaining > 0:
++                    self._open_streams[id(trace)] = remaining
++                else:
++                    self._open_streams.pop(id(trace), None)
++                if end == "unobserved":
++                    # The stream could not be hooked: record the call as a plain call.
++                    finish("success", result=recorder.unobserved_value)
++                elif not recorder.request_sent:
++                    # A stream manager that was never entered: no request was sent.
++                    finish("unknown", attributes={"stream": {"end": "not_sent"}}, ended_at=recorder.ended_at)
++                else:
++                    try:
++                        if end == "completed" and not recorder.accumulator.terminal():
++                            end = "truncated"  # the stream ended without the provider's end-of-response signal
++                    except Exception:
++                        pass
++                    status: SpanStatus = "success" if end == "completed" else "failed" if end == "failed" else "partial"
++                    result = None
++                    if recorder.reconstruction_failed:
++                        note_diagnostics(["stream_reconstruction_failed"])
++                    else:
++                        try:
++                            result = recorder.accumulator.result()
++                        except Exception:
++                            note_diagnostics(["stream_reconstruction_failed"])
++                    stream_attributes = {**recorder.timing(), "end": end}
++                    try:
++                        reason = recorder.accumulator.finish_reason()
++                    except Exception:
++                        reason = None
++                    if reason is not None:
++                        stream_attributes["finishReason"] = reason
++                    finish(status, result=result, error=error, attributes={"stream": stream_attributes},
++                           ended_at=recorder.ended_at)
++                owned = self._active.get(id(trace))
++                if not finish_trace and remaining <= 0 and owned is not None and owned.get("awaitingStreams"):
++                    try:
++                        self._complete_trace(trace)
++                    except Exception as failure:
++                        self._remove_active(trace)
++                        self._telemetry_failure(failure)
++
++        def start_stream(recorder: _StreamRecorder) -> None:
++            with self._capture_lock:
++                self._open_streams[id(trace)] = self._open_streams.get(id(trace), 0) + 1
++                self._open_recorders.add(recorder)
++
++        def stream_recorder(base: dict[str, Any] | None) -> _StreamRecorder:
++            return _StreamRecorder(start_stream, finish_stream, self._defer_stream, started, base)
++
++        def capture_stream(value: Any) -> Any:
++            if span is None or id(trace) not in self._active:
++                return None
++            try:
++                return instrument_stream(value, path[-1] if path else "", stream_recorder)
++            except Exception as failure:
++                self._telemetry_failure(failure)
++                return None
++
++        started = time.perf_counter()
+         try:
+             result = call(*args, **kwargs)
+         except BaseException as error:
+@@ -978,12 +1066,43 @@ class Papaya:
+                 except BaseException as error:
+                     finish("failed", error=error)
+                     raise
++                streamed = capture_stream(value)
++                if streamed is not None:
++                    return streamed
+                 finish("success", result=value)
+                 return value
+             return await_and_finish()
++        streamed = capture_stream(result)
++        if streamed is not None:
++            return streamed
+         finish("success", result=result)
+         return result
+ 
++    def _defer_stream(self, recorder: _StreamRecorder, end: str) -> None:
++        self._deferred_streams.append((recorder, end))
++
++    def _finish_open_streams(self) -> None:
++        # At close(): streams still being read are recorded as they stand
++        # (partial, end "open") so their traces are exported, not dropped.
++        with self._capture_lock:
++            recorders = list(self._open_recorders)
++        for recorder in recorders:
++            try:
++                recorder.finish("open")
++            except Exception as failure:
++                self._telemetry_failure(failure)
++
++    def _finish_deferred_streams(self) -> None:
++        while self._deferred_streams:
++            try:
++                recorder, end = self._deferred_streams.popleft()
++            except IndexError:
++                return
++            try:
++                recorder.finish(end)
++            except Exception as failure:
++                self._telemetry_failure(failure)
++
+     @_capture_locked
+     def finish_span(
+         self,
+@@ -1094,6 +1213,7 @@ class Papaya:
+             return result
+ 
+     def _flush_targets(self) -> Any:
++        self._finish_deferred_streams()
+         with self._capture_lock:
+             # Keep the initial target snapshot atomic with admission: a fast
+             # transport may otherwise finish and remove a batch before flush
+@@ -1131,6 +1251,8 @@ class Papaya:
+         return value
+ 
+     def _close_targets(self) -> Any:
++        self._finish_deferred_streams()
++        self._finish_open_streams()
+         with self._capture_lock:
+             self._admission_closed = True
+             targets, _ = self._flush_targets()
+diff --git a/packages/papaya-ai-python/src/papaya_ai/streaming.py b/packages/papaya-ai-python/src/papaya_ai/streaming.py
+new file mode 100644
+index 0000000..ace5d34
+--- /dev/null
++++ b/packages/papaya-ai-python/src/papaya_ai/streaming.py
+@@ -0,0 +1,970 @@
++"""Capture for streamed provider responses.
++
++A streamed call returns before the model has produced anything, so the span
++cannot be finished when the call returns. Instead the provider's own stream
++object is observed in place: every chunk the application pulls is folded into
++the non-streamed equivalent of the response, and the span is finished when the
++stream is exhausted, closed, fails, or is dropped. The application keeps the
++exact object the provider SDK returned; nothing is read ahead or buffered.
++"""
++
++from __future__ import annotations
++
++import asyncio
++import base64
++import inspect
++import json
++import threading
++import time
++import weakref
++from datetime import datetime, timezone
++from typing import Any, Callable
++
++# Event types that identify an Anthropic stream ("ping" and "error" are shared
++# with other providers, so they never decide the stream kind on their own).
++_ANTHROPIC_EVENTS = frozenset({
++    "message_start", "content_block_start", "content_block_delta", "content_block_stop",
++    "message_delta", "message_stop",
++})
++_BEDROCK_EVENTS = frozenset({
++    "messageStart", "contentBlockStart", "contentBlockDelta", "contentBlockStop", "messageStop", "metadata",
++})
++
++
++def _get(value: Any, key: str) -> Any:
++    if isinstance(value, dict):
++        return value.get(key)
++    return getattr(value, key, None)
++
++
++_jsonable: Callable[[Any], Any] | None = None
++
++
++def _plain(value: Any) -> Any:
++    global _jsonable
++    if _jsonable is None:
++        from .core import _jsonable as jsonable  # core imports this module, so resolve on first use
++        _jsonable = jsonable
++    return _jsonable(value)
++
++
++def _iso() -> str:
++    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
++
++
++def _strip_none(value: Any) -> Any:
++    if isinstance(value, dict):
++        return {key: _strip_none(item) for key, item in value.items() if item is not None}
++    if isinstance(value, list):
++        return [_strip_none(item) for item in value]
++    return value
++
++
++def _parse_tool_input(buffer: str, complete: bool = True) -> Any:
++    """Tool input JSON from streamed fragments.
++
++    A block that never received its stop event (the stream was cut short) is
++    parsed leniently, keeping every complete value, which is what the
++    provider SDKs' own stream helpers report. Input that is not JSON at all
++    is kept as the raw string instead of being lost.
++    """
++    if not buffer:
++        return {}
++    try:
++        return json.loads(buffer)
++    except ValueError:
++        pass
++    if not complete:
++        try:
++            return _PartialJson(buffer).document()
++        except ValueError:
++            pass
++    return buffer
++
++
++class _Incomplete(Exception):
++    pass
++
++
++class _PartialJson:
++    """Parses a JSON prefix, dropping the value that was cut off."""
++
++    _LITERALS = {"true": True, "false": False, "null": None}
++
++    def __init__(self, text: str):
++        self.text = text
++        self.at = 0
++
++    def document(self) -> Any:
++        try:
++            result = self.value()
++        except _Incomplete:
++            return {}
++        if self.text[self.at:].strip():
++            raise ValueError("invalid JSON")
++        return result
++
++    def space(self) -> str:
++        while self.at < len(self.text) and self.text[self.at] in " \t\r\n":
++            self.at += 1
++        if self.at >= len(self.text):
++            raise _Incomplete
++        return self.text[self.at]
++
++    def value(self) -> Any:
++        char = self.space()
++        if char == "{":
++            return self.container("}", {})
++        if char == "[":
++            return self.container("]", [])
++        if char == '"':
++            return self.string()
++        for word, literal in self._LITERALS.items():
++            if self.text.startswith(word, self.at):
++                self.at += len(word)
++                return literal
++            if word.startswith(self.text[self.at:]):
++                raise _Incomplete
++        start = self.at
++        while self.at < len(self.text) and self.text[self.at] in "+-0123456789.eE":
++            self.at += 1
++        if self.at == start:
++            raise ValueError("invalid JSON")
++        if self.at >= len(self.text):
++            raise _Incomplete  # the number itself may have been cut off
++        return json.loads(self.text[start:self.at])
++
++    def string(self) -> str:
++        end = self.at + 1
++        while end < len(self.text):
++            if self.text[end] == "\\":
++                end += 2
++                continue
++            if self.text[end] == '"':
++                value = json.loads(self.text[self.at:end + 1])
++                self.at = end + 1
++                return value
++            end += 1
++        raise _Incomplete
++
++    def container(self, close: str, result: Any) -> Any:
++        self.at += 1
++        try:
++            if self.space() == close:
++                self.at += 1
++                return result
++            while True:
++                if isinstance(result, dict):
++                    if self.space() != '"':
++                        raise ValueError("invalid JSON")
++                    key = self.string()
++                    if self.space() != ":":
++                        raise ValueError("invalid JSON")
++                    self.at += 1
++                    result[key] = self.value()
++                else:
++                    result.append(self.value())
++                char = self.space()
++                self.at += 1
++                if char == close:
++                    return result
++                if char != ",":
++                    raise ValueError("invalid JSON")
++        except _Incomplete:
++            self.at = len(self.text)
++            return result
++
++
++class _StreamAccumulator:
++    """Folds stream chunks into the provider's non-streamed response shape.
++
++    `add` returns True when the chunk carried model output (text, tool
++    arguments, reasoning), which is what time-to-first-token measures. Text is
++    collected in lists and joined in `result()`, so long streams stay linear.
++    """
++
++    def __init__(self, base: dict[str, Any] | None = None):
++        self.kind: str | None = None
++        self._base = base or {}
++        self._text: dict[tuple[int, str], list[str]] = {}
++        self._targets: list[tuple[dict[str, Any], str, list[str]]] = []
++        # OpenAI chat completions
++        self._chat: dict[str, Any] = {}
++        self._choices: dict[int, dict[str, Any]] = {}
++        self._usage: Any = None
++        # OpenAI Responses
++        self._response: Any = None
++        self._terminal: Any = None
++        self._items: dict[int, dict[str, Any]] = {}
++        # Anthropic
++        self._message: dict[str, Any] | None = None
++        self._json: dict[int, list[str]] = {}
++        self._stopped = False
++        self._bedrock_usage: Any = None
++        # Gemini
++        self._gemini: dict[str, Any] = {}
++        self._candidates: dict[int, dict[str, Any]] = {}
++        # Bedrock converse
++        self._converse: dict[str, Any] = {}
++        self._blocks: dict[int, dict[str, Any]] = {}
++
++    def _append(self, target: dict[str, Any], field: str, text: str) -> None:
++        key = (id(target), field)
++        parts = self._text.get(key)
++        if parts is None:
++            parts = self._text[key] = [target.get(field) or ""]
++            self._targets.append((target, field, parts))
++        parts.append(text)
++
++    def _materialize(self) -> None:
++        for target, field, parts in self._targets:
++            target[field] = "".join(parts)
++
++    # ---- dispatch -------------------------------------------------------
++    @staticmethod
++    def _detect(item: Any) -> str | None:
++        if isinstance(item, dict) and "type" not in item:
++            if any(key in item for key in _BEDROCK_EVENTS):
++                return "bedrock"
++            chunk = item.get("chunk")
++            if isinstance(chunk, dict) and isinstance(chunk.get("bytes"), (bytes, bytearray, str)):
++                return "bedrock_invoke"
++        kind = _get(item, "type")
++        if isinstance(kind, str):
++            if kind.startswith("response."):
++                return "responses"
++            if kind in _ANTHROPIC_EVENTS:
++                return "anthropic"
++        if _get(item, "object") == "chat.completion.chunk":
++            return "chat"
++        if _get(item, "candidates") is not None or _get(item, "usage_metadata") is not None:
++            return "gemini"
++        return None
++
++    def add(self, item: Any) -> bool:
++        # The first recognised chunk fixes the stream kind for the rest of the stream.
++        kind = self.kind or self._detect(item)
++        if kind is None:
++            return False
++        self.kind = kind
++        if kind == "chat":
++            return self._add_chat(item)
++        if kind == "responses":
++            event = _get(item, "type")
++            return self._add_responses(event, item) if isinstance(event, str) else False
++        if kind == "anthropic":
++            return self._add_anthropic(item)
++        if kind == "gemini":
++            return self._add_gemini(item)
++        if kind == "bedrock":
++            if not isinstance(item, dict):
++                return False
++            event = next((key for key in _BEDROCK_EVENTS if key in item), None)
++            return self._add_converse(event, item[event]) if event is not None else False
++        # bedrock_invoke: Anthropic events inside invoke_model_with_response_stream chunks
++        chunk = item.get("chunk") if isinstance(item, dict) else None
++        raw = chunk.get("bytes") if isinstance(chunk, dict) else None
++        if not isinstance(raw, (bytes, bytearray, str)):
++            return False
++        decoded = json.loads(base64.b64decode(raw) if isinstance(raw, str) else raw)
++        if not isinstance(decoded, dict):
++            return False
++        if decoded.get("amazon-bedrock-invocationMetrics"):
++            self._bedrock_usage = decoded["amazon-bedrock-invocationMetrics"]
++        return self._add_anthropic(decoded)
++
++    def _anthropic_like(self) -> bool:
++        return self.kind in ("anthropic", "bedrock_invoke")
++
++    def result(self) -> Any:
++        self._materialize()
++        if self.kind == "chat":
++            return self._chat_result()
++        if self.kind == "responses":
++            return self._responses_result()
++        if self._anthropic_like() and self._message is not None:
++            content = self._message["content"]
++            for index, parts in self._json.items():
++                if index < len(content) and content[index] is not None:
++                    content[index]["input"] = _parse_tool_input("".join(parts), complete=False)
++            message = dict(self._message)
++            if self._bedrock_usage and not message.get("usage"):
++                message["usage"] = {"input_tokens": self._bedrock_usage.get("inputTokenCount"),
++                                    "output_tokens": self._bedrock_usage.get("outputTokenCount")}
++            return message
++        if self.kind == "gemini":
++            return self._gemini_result()
++        if self.kind == "bedrock":
++            return self._converse_result()
++        return None
++
++    def terminal(self) -> bool:
++        """Whether the provider signalled the end of the response (vs. a stream cut short)."""
++        if self.kind == "chat":
++            return any(state["finish_reason"] is not None for state in self._choices.values())
++        if self.kind == "responses":
++            return self._terminal is not None
++        if self._anthropic_like():
++            return self._stopped
++        if self.kind == "gemini":
++            return any(state["finish_reason"] is not None for state in self._candidates.values())
++        if self.kind == "bedrock":
++            return "stopReason" in self._converse
++        return True
++
++    def finish_reason(self) -> str | None:
++        if self.kind == "chat":
++            reason = self._choices.get(0, {}).get("finish_reason")
++        elif self.kind == "responses":
++            # Only a terminal event says why the response ended; an in-progress snapshot does not.
++            response = self._terminal
++            reason = _get(response, "status")
++            details = _get(response, "incomplete_details")
++            if _get(details, "reason"):
++                reason = f"{reason}:{_get(details, 'reason')}"
++        elif self._anthropic_like():
++            reason = (self._message or {}).get("stop_reason")
++        elif self.kind == "gemini":
++            reason = self._candidates.get(0, {}).get("finish_reason")
++        elif self.kind == "bedrock":
++            reason = self._converse.get("stopReason")
++        else:
++            reason = None
++        return _plain(reason) if reason is not None else None
++
++    # ---- OpenAI chat completions ----------------------------------------
++    def _add_chat(self, chunk: Any) -> bool:
++        if not self._chat:
++            for key in ("id", "created", "model", "service_tier", "system_fingerprint"):
++                value = _get(chunk, key)
++                if value is not None:
++                    self._chat[key] = value
++        else:
++            for key in ("service_tier", "system_fingerprint"):
++                value = _get(chunk, key)
++                if value is not None:
++                    self._chat[key] = value
++        usage = _get(chunk, "usage")
++        if usage is not None:
++            self._usage = usage
++        content = False
++        for choice in _get(chunk, "choices") or ():
++            index = _get(choice, "index") or 0
++            state = self._choices.get(index)
++            if state is None:
++                state = self._choices[index] = {"index": index, "role": None, "content": [], "refusal": [],
++                                                "tool_calls": {}, "function_call": None, "finish_reason": None,
++                                                "logprobs": None}
++            delta = _get(choice, "delta")
++            if delta is not None:
++                role = _get(delta, "role")
++                if role:
++                    state["role"] = role
++                text = _get(delta, "content")
++                if text:
++                    state["content"].append(text)
++                    content = True
++                refusal = _get(delta, "refusal")
++                if refusal:
++                    state["refusal"].append(refusal)
++                    content = True
++                for call in _get(delta, "tool_calls") or ():
++                    content = True
++                    position = _get(call, "index") or 0
++                    entry = state["tool_calls"].get(position)
++                    if entry is None:
++                        entry = state["tool_calls"][position] = {"id": None, "type": "function", "name": None, "arguments": []}
++                    if _get(call, "id"):
++                        entry["id"] = _get(call, "id")
++                    if _get(call, "type"):
++                        entry["type"] = _get(call, "type")
++                    function = _get(call, "function")
++                    if _get(function, "name"):
++                        entry["name"] = _get(function, "name")
++                    if _get(function, "arguments"):
++                        entry["arguments"].append(_get(function, "arguments"))
++                legacy = _get(delta, "function_call")
++                if legacy is not None:
++                    content = True
++                    if state["function_call"] is None:
++                        state["function_call"] = {"name": None, "arguments": []}
++                    if _get(legacy, "name"):
++                        state["function_call"]["name"] = _get(legacy, "name")
++                    if _get(legacy, "arguments"):
++                        state["function_call"]["arguments"].append(_get(legacy, "arguments"))
++            reason = _get(choice, "finish_reason")
++            if reason is not None:
++                state["finish_reason"] = reason
++            logprobs = _get(choice, "logprobs")
++            if logprobs is not None:
++                if state["logprobs"] is None:
++                    state["logprobs"] = {"content": None, "refusal": None}
++                for key in ("content", "refusal"):
++                    values = _get(logprobs, key)
++                    if values:
++                        if state["logprobs"][key] is None:
++                            state["logprobs"][key] = []
++                        state["logprobs"][key].extend(_plain(item) for item in values)
++        return content
++
++    def _chat_result(self) -> dict[str, Any]:
++        choices = []
++        for index in sorted(self._choices):
++            state = self._choices[index]
++            message: dict[str, Any] = {"role": state["role"] or "assistant",
++                                       "content": "".join(state["content"]) if state["content"] else None}
++            if state["refusal"]:
++                message["refusal"] = "".join(state["refusal"])
++            if state["tool_calls"]:
++                message["tool_calls"] = [{"id": call["id"], "type": call["type"],
++                                          "function": {"name": call["name"], "arguments": "".join(call["arguments"])}}
++                                         for _, call in sorted(state["tool_calls"].items())]
++            if state["function_call"] is not None:
++                message["function_call"] = {"name": state["function_call"]["name"],
++                                            "arguments": "".join(state["function_call"]["arguments"])}
++            choice = {"index": index, "message": message, "finish_reason": state["finish_reason"]}
++            if state["logprobs"] is not None:
++                choice["logprobs"] = state["logprobs"]
++            choices.append(choice)
++        result = {"id": self._chat.get("id"), "object": "chat.completion", "created": self._chat.get("created"),
++                  "model": self._chat.get("model"), "choices": choices}
++        for key in ("service_tier", "system_fingerprint"):
++            if key in self._chat:
++                result[key] = self._chat[key]
++        if self._usage is not None:
++            result["usage"] = _plain(self._usage)
++        return result
++
++    # ---- OpenAI Responses -----------------------------------------------
++    def _add_responses(self, kind: str, event: Any) -> bool:
++        response = _get(event, "response")
++        if response is not None:
++            if kind in ("response.completed", "response.incomplete", "response.failed"):
++                self._terminal = response
++            else:
++                self._response = response
++            return False
++        index = _get(event, "output_index")
++        if kind in ("response.output_item.added", "response.output_item.done"):
++            self._items[index] = _plain(_get(event, "item"))
++            return False
++        item = self._items.get(index)
++        if item is None:
++            return kind.endswith(".delta")
++        if kind in ("response.content_part.added", "response.output_text.delta", "response.refusal.delta"):
++            parts = item.get("content") or []
++            item["content"] = parts
++            position = _get(event, "content_index") or 0
++            while len(parts) <= position:
++                parts.append(None)
++            if kind == "response.content_part.added":
++                parts[position] = _plain(_get(event, "part"))
++            else:
++                field = "text" if kind == "response.output_text.delta" else "refusal"
++                if parts[position] is None:
++                    parts[position] = {"type": "output_text" if field == "text" else "refusal", field: ""}
++                self._append(parts[position], field, _get(event, "delta") or "")
++        elif kind == "response.function_call_arguments.delta":
++            self._append(item, "arguments", _get(event, "delta") or "")
++        return kind.endswith(".delta")
++
++    def _responses_result(self) -> Any:
++        if self._terminal is not None:
++            return _plain(self._terminal)
++        if self._response is None and not self._items:
++            return None
++        result = _plain(self._response) if self._response is not None else {"object": "response"}
++        result["output"] = [self._items[index] for index in sorted(self._items)]
++        return result
++
++    # ---- Anthropic messages ---------------------------------------------
++    def _add_anthropic(self, event: Any) -> bool:
++        kind = _get(event, "type")
++        if kind == "message_start":
++            self._message = _plain(_get(event, "message"))
++            self._message["content"] = list(self._message.get("content") or [])
++            self._json = {}
++            return False
++        message = self._message
++        if message is None:
++            return False
++        content = message["content"]
++        if kind == "content_block_start":
++            index = _get(event, "index")
++            block = _plain(_get(event, "content_block"))
++            while len(content) <= index:
++                content.append(None)
++            content[index] = block
++            return False
++        if kind == "content_block_delta":
++            index = _get(event, "index")
++            if index is None or index >= len(content) or content[index] is None:
++                return False
++            block = content[index]
++            delta = _get(event, "delta")
++            delta_type = _get(delta, "type")
++            if delta_type == "text_delta":
++                self._append(block, "text", _get(delta, "text") or "")
++            elif delta_type == "input_json_delta":
++                self._json.setdefault(index, []).append(_get(delta, "partial_json") or "")
++            elif delta_type == "thinking_delta":
++                self._append(block, "thinking", _get(delta, "thinking") or "")
++            elif delta_type == "signature_delta":
++                block["signature"] = _get(delta, "signature")
++            elif delta_type == "citations_delta":
++                block.setdefault("citations", None)
++                if block["citations"] is None:
++                    block["citations"] = []
++                block["citations"].append(_plain(_get(delta, "citation")))
++            else:
++                return False
++            return True
++        if kind == "content_block_stop":
++            index = _get(event, "index")
++            if index in self._json and index < len(content) and content[index] is not None:
++                content[index]["input"] = _parse_tool_input("".join(self._json.pop(index)))
++            return False
++        if kind == "message_stop":
++            self._stopped = True
++            return False
++        if kind == "message_delta":
++            for key, value in (_plain(_get(event, "delta")) or {}).items():
++                message[key] = value
++            usage = _plain(_get(event, "usage"))
++            if usage:
++                merged = dict(message.get("usage") or {})
++                merged.update({key: value for key, value in usage.items() if value is not None})
++                message["usage"] = merged
++        return False
++
++    # ---- Gemini ----------------------------------------------------------
++    def _add_gemini(self, chunk: Any) -> bool:
++        for key in ("model_version", "response_id", "create_time", "prompt_feedback"):
++            value = _get(chunk, key)
++            if value is not None:
++                self._gemini[key] = value
++        usage = _get(chunk, "usage_metadata")
++        if usage is not None:
++            # Gemini reports cumulative counts on every chunk; the last one is final.
++            self._usage = usage
++        content = False
++        for position, candidate in enumerate(_get(chunk, "candidates") or ()):
++            index = _get(candidate, "index")
++            index = position if index is None else index
++            state = self._candidates.get(index)
++            if state is None:
++                state = self._candidates[index] = {"index": index, "role": None, "parts": [], "finish_reason": None,
++                                                   "extra": {}}
++            body = _get(candidate, "content")
++            if _get(body, "role"):
++                state["role"] = _get(body, "role")
++            for part in _get(body, "parts") or ():
++                text = _get(part, "text")
++                if isinstance(text, str):
++                    content = content or bool(text)
++                    thought = bool(_get(part, "thought"))
++                    previous = state["parts"][-1] if state["parts"] else None
++                    if previous is not None and "text" in previous and bool(previous.get("thought")) == thought:
++                        self._append(previous, "text", text)
++                        target = previous
++                    else:
++                        target = {"text": text}
++                        if thought:
++                            target["thought"] = True
++                        state["parts"].append(target)
++                    signature = _get(part, "thought_signature")
++                    if signature is not None:
++                        target["thought_signature"] = _plain(signature)
++                else:
++                    content = True
++                    state["parts"].append(_strip_none(_plain(part)))
++            reason = _get(candidate, "finish_reason")
++            if reason is not None:
++                state["finish_reason"] = reason
++            for key in ("safety_ratings", "citation_metadata", "grounding_metadata", "avg_logprobs"):
++                value = _get(candidate, key)
++                if value is not None:
++                    state["extra"][key] = value
++        return content
++
++    def _gemini_result(self) -> dict[str, Any]:
++        candidates = []
++        for index in sorted(self._candidates):
++            state = self._candidates[index]
++            candidate: dict[str, Any] = {"content": {"parts": state["parts"], "role": state["role"] or "model"},
++                                         "index": index}
++            if state["finish_reason"] is not None:
++                candidate["finish_reason"] = state["finish_reason"]
++            candidate.update({key: _plain(value) for key, value in state["extra"].items()})
++            candidates.append(candidate)
++        result: dict[str, Any] = {"candidates": candidates}
++        if self._usage is not None:
++            result["usage_metadata"] = _plain(self._usage)
++        result.update({key: _plain(value) for key, value in self._gemini.items()})
++        return result
++
++    # ---- Bedrock converse_stream -----------------------------------------
++    def _add_converse(self, event: str, body: Any) -> bool:
++        if event == "messageStart":
++            self._converse["role"] = _get(body, "role")
++            return False
++        if event == "contentBlockStart":
++            start = _get(body, "start") or {}
++            tool = _get(start, "toolUse")
++            block: dict[str, Any] = {"toolUse": {**_plain(tool), "input": {}}} if tool is not None else _plain(start)
++            self._blocks[_get(body, "contentBlockIndex") or 0] = block
++            return False
++        if event == "contentBlockDelta":
++            index = _get(body, "contentBlockIndex") or 0
++            delta = _get(body, "delta") or {}
++            block = self._blocks.setdefault(index, {})
++            if _get(delta, "text") is not None:
++                self._append(block, "text", _get(delta, "text"))
++            elif _get(delta, "toolUse") is not None:
++                block.setdefault("_input", []).append(_get(_get(delta, "toolUse"), "input") or "")
++            elif _get(delta, "reasoningContent") is not None:
++                reasoning = _get(delta, "reasoningContent")
++                text = block.setdefault("reasoningContent", {}).setdefault("reasoningText", {})
++                if _get(reasoning, "text") is not None:
++                    self._append(text, "text", _get(reasoning, "text"))
++                if _get(reasoning, "signature") is not None:
++                    text["signature"] = _get(reasoning, "signature")
++                if _get(reasoning, "redactedContent") is not None:
++                    block["reasoningContent"]["redactedContent"] = _plain(_get(reasoning, "redactedContent"))
++            else:
++                return False
++            return True
++        if event == "contentBlockStop":
++            block = self._blocks.get(_get(body, "contentBlockIndex") or 0)
++            if block is not None and "_input" in block:
++                block.setdefault("toolUse", {})["input"] = _parse_tool_input("".join(block.pop("_input")))
++            return False
++        if event == "messageStop":
++            self._converse["stopReason"] = _get(body, "stopReason")
++            fields = _get(body, "additionalModelResponseFields")
++            if fields is not None:
++                self._converse["additionalModelResponseFields"] = _plain(fields)
++            return False
++        if event == "metadata":
++            for key in ("usage", "metrics", "trace", "performanceConfig"):
++                value = _get(body, key)
++                if value is not None:
++                    self._converse[key] = _plain(value)
++        return False
++
++    def _converse_result(self) -> dict[str, Any]:
++        content = []
++        for index in sorted(self._blocks):
++            block = dict(self._blocks[index])
++            if "_input" in block:
++                block["toolUse"] = {**block.get("toolUse", {}), "input": _parse_tool_input("".join(block.pop("_input")), complete=False)}
++            content.append(block)
++        result: dict[str, Any] = {key: value for key, value in self._base.items() if value is not None}
++        result["output"] = {"message": {"role": self._converse.get("role") or "assistant", "content": content}}
++        for key in ("stopReason", "usage", "metrics", "additionalModelResponseFields", "trace", "performanceConfig"):
++            if key in self._converse:
++                result[key] = self._converse[key]
++        return result
++
++
++class _StreamRecorder:
++    """Per-stream timing and reconstruction state; finishes its span exactly once.
++
++    A recorder is created before a stream is hooked and only `start()`ed once
++    the hook is in place, so a stream that cannot be observed leaves no state
++    behind and its call is captured as a plain call.
++    """
++
++    def __init__(self, on_start: Callable[["_StreamRecorder"], None],
++                 on_finish: Callable[["_StreamRecorder", str, Any], None],
++                 defer: Callable[["_StreamRecorder", str], None], started: float,
++                 base: dict[str, Any] | None = None):
++        self._on_start = on_start
++        self._on_finish = on_finish
++        self._defer = defer
++        self.started = started
++        self.accumulator = _StreamAccumulator(base)
++        self.chunks = 0
++        self.first_chunk: float | None = None
++        self.first_token: float | None = None
++        self.reconstruction_failed = False
++        self.active = False
++        self.finished = False
++        self.request_sent = True
++        self.unobserved_value: Any = None
++        self.ended_at: str | None = None  # set when the end is noticed before the span can be finished
++        self._lock = threading.Lock()
++        self._finalizers: list[weakref.finalize] = []
++
++    def start(self) -> None:
++        self.active = True
++        self._on_start(self)
++
++    def observe(self, item: Any) -> None:
++        if self.finished:
++            return
++        now = time.perf_counter()
++        self.chunks += 1
++        if self.first_chunk is None:
++            self.first_chunk = now
++        if self.reconstruction_failed:
++            return
++        try:
++            carried_output = self.accumulator.add(item)
++        except Exception:
++            # Telemetry must never break the application's stream.
++            self.reconstruction_failed = True
++            return
++        if carried_output and self.first_token is None:
++            self.first_token = now
++
++    def finish(self, end: str, error: Any = None) -> None:
++        with self._lock:
++            if self.finished or not self.active:
++                return
++            self.finished = True
++        for finalizer in self._finalizers:
++            finalizer.detach()
++        try:
++            self._on_finish(self, end, error)
++        except Exception:
++            pass  # a tracing failure must never surface in the app's stream or mask the provider's error
++
++    def finish_later(self, end: str) -> None:
++        # Called from garbage collection or generator finalization, which can run
++        # inside arbitrary code (including Papaya's own locked sections). The span
++        # is finished at the next safe point instead.
++        if not self.finished and self.active:
++            if self.ended_at is None:
++                self.ended_at = _iso()
++            self._defer(self, end)
++
++    def watch(self, owner: Any) -> None:
++        try:
++            self._finalizers.append(weakref.finalize(owner, self.finish_later, "abandoned"))
++        except TypeError:
++            pass
++
++    def timing(self) -> dict[str, Any]:
++        def ms(at: float | None) -> float | None:
++            return None if at is None else round((at - self.started) * 1000, 3)
++        return {key: value for key, value in (
++            ("timeToFirstChunkMs", ms(self.first_chunk)),
++            ("timeToFirstTokenMs", ms(self.first_token)),
++            ("chunks", self.chunks),
++        ) if value is not None}
++
++
++def _failure_end(error: BaseException) -> str:
++    return "cancelled" if isinstance(error, asyncio.CancelledError) else "failed"
++
++
++def _observe_sync(iterator: Any, recorder: _StreamRecorder, close_inner: bool = False) -> Any:
++    try:
++        for item in iterator:
++            recorder.observe(item)
++            yield item
++    except GeneratorExit:
++        if close_inner and callable(getattr(iterator, "close", None)):
++            iterator.close()
++        recorder.finish_later("closed")
++        raise
++    except BaseException as error:
++        recorder.finish(_failure_end(error), error)
++        raise
++    recorder.finish("completed")
++
++
++async def _observe_async(iterator: Any, recorder: _StreamRecorder) -> Any:
++    try:
++        async for item in iterator:
++            recorder.observe(item)
++            yield item
++    except GeneratorExit:
++        recorder.finish_later("closed")
++        raise
++    except BaseException as error:
++        recorder.finish(_failure_end(error), error)
++        raise
++    recorder.finish("completed")
++
++
++def _is_provider_stream(value: Any) -> bool:
++    """Stainless-generated SDK streams (openai, anthropic), sync or async."""
++    kind = type(value)
++    if not hasattr(kind, "__stream__") or not (hasattr(kind, "__next__") or hasattr(kind, "__anext__")):
++        return False
++    has_iterator = "_iterator" in getattr(value, "__dict__", {}) or hasattr(kind, "_iterator")
++    return has_iterator and hasattr(value, "response")
++
++
++def _hook_provider_stream(stream: Any, recorder: _StreamRecorder) -> bool:
++    """Swaps the stream's iterator for an observing one. False (and nothing changed) if that is not possible."""
++    raw = getattr(stream, "_raw_stream", None)
++    if raw is not None and raw is not stream and _is_provider_stream(raw):
++        # SDK stream helpers (messages.stream(), chat.completions.stream(), ...)
++        # iterate a raw stream; observe the raw events they consume.
++        return _hook_provider_stream(raw, recorder)
++    is_async = hasattr(type(stream), "__anext__")
++    try:
++        original = stream._iterator
++        observed = _observe_async(original, recorder) if is_async else _observe_sync(original, recorder)
++        stream._iterator = observed
++        if stream.__dict__.get("_iterator") is not observed:
++            return False
++    except Exception:
++        return False
++    class_close = getattr(type(stream), "close", None)
++    if callable(class_close):
++        # Weak reference: an instance attribute closing over the stream would
++        # make every wrapped stream wait for the cyclic garbage collector.
++        target = weakref.ref(stream)
++        if is_async:
++            async def close() -> Any:
++                try:
++                    current = target()
++                    return None if current is None else await class_close(current)
++                finally:
++                    recorder.finish("closed")
++        else:
++            def close() -> Any:
++                try:
++                    current = target()
++                    return None if current is None else class_close(current)
++                finally:
++                    recorder.finish("closed")
++        try:
++            stream.close = close
++        except Exception:
++            pass  # early close() is then noticed when the stream is dropped
++    return True
++
++
++class _StreamManagerProxy:
++    """Stands in for an SDK `*StreamManager` (passes isinstance; type() differs)."""
++
++    def __init__(self, manager: Any, recorder: _StreamRecorder):
++        object.__setattr__(self, "_manager", manager)
++        object.__setattr__(self, "_recorder", recorder)
++
++    @property  # type: ignore[misc]
++    def __class__(self) -> type:
++        return type(object.__getattribute__(self, "_manager"))
++
++    def __getattr__(self, name: str) -> Any:
++        return getattr(object.__getattribute__(self, "_manager"), name)
++
++    def _entered(self, stream: Any) -> Any:
++        recorder = object.__getattribute__(self, "_recorder")
++        recorder.request_sent = True
++        if not _hook_provider_stream(stream, recorder):
++            # Recorded as a plain call, as before streaming capture.
++            recorder.unobserved_value = object.__getattribute__(self, "_manager")
++            recorder.finish("unobserved")
++        return stream
++
++
++class _SyncStreamManager(_StreamManagerProxy):
++    def __enter__(self) -> Any:
++        recorder = object.__getattribute__(self, "_recorder")
++        try:
++            stream = object.__getattribute__(self, "_manager").__enter__()
++        except BaseException as error:
++            recorder.request_sent = True
++            recorder.finish(_failure_end(error), error)
++            raise
++        return self._entered(stream)
++
++    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> Any:
++        try:
++            return object.__getattribute__(self, "_manager").__exit__(exc_type, exc, tb)
++        finally:
++            object.__getattribute__(self, "_recorder").finish("closed")
++
++
++class _AsyncStreamManager(_StreamManagerProxy):
++    async def __aenter__(self) -> Any:
++        recorder = object.__getattribute__(self, "_recorder")
++        try:
++            stream = await object.__getattribute__(self, "_manager").__aenter__()
++        except BaseException as error:
++            recorder.request_sent = True
++            recorder.finish(_failure_end(error), error)
++            raise
++        return self._entered(stream)
++
++    async def __aexit__(self, exc_type: Any, exc: Any, tb: Any) -> Any:
++        try:
++            return await object.__getattribute__(self, "_manager").__aexit__(exc_type, exc, tb)
++        finally:
++            object.__getattribute__(self, "_recorder").finish("closed")
++
++
++class _ObservedEventStream:
++    """Stands in for a botocore EventStream inside a Bedrock streaming response."""
++
++    def __init__(self, stream: Any, recorder: _StreamRecorder):
++        object.__setattr__(self, "_stream", stream)
++        object.__setattr__(self, "_recorder", recorder)
++
++    @property  # type: ignore[misc]
++    def __class__(self) -> type:
++        return type(object.__getattribute__(self, "_stream"))
++
++    def __getattr__(self, name: str) -> Any:
++        return getattr(object.__getattribute__(self, "_stream"), name)
++
++    def __iter__(self) -> Any:
++        return _observe_sync(iter(object.__getattribute__(self, "_stream")),
++                             object.__getattribute__(self, "_recorder"), close_inner=True)
++
++    def close(self) -> Any:
++        try:
++            return object.__getattribute__(self, "_stream").close()
++        finally:
++            object.__getattribute__(self, "_recorder").finish("closed")
++
++
++def _is_event_stream(value: Any) -> bool:
++    return type(value).__name__ == "EventStream" and hasattr(value, "_event_generator")
++
++
++def instrument_stream(value: Any, method: str, make_recorder: Callable[[dict[str, Any] | None], _StreamRecorder]) -> Any:
++    """Start observing `value` if it is a stream Papaya can hook.
++
++    Returns the object to hand back to the application, or None when `value`
++    is not a stream or cannot be hooked; the call is then captured as a plain
++    call, exactly as before streaming capture.
++    """
++    if _is_provider_stream(value):
++        recorder = make_recorder(None)
++        if not _hook_provider_stream(value, recorder):
++            return None
++        recorder.start()
++        recorder.watch(value)
++        return value
++    kind = type(value)
++    if kind.__name__.endswith("StreamManager") and (hasattr(kind, "__aenter__") or hasattr(kind, "__enter__")):
++        recorder = make_recorder(None)
++        recorder.request_sent = False  # managers send the request on enter
++        proxy: Any = (_AsyncStreamManager if hasattr(kind, "__aenter__") else _SyncStreamManager)(value, recorder)
++        recorder.start()
++        recorder.watch(proxy)
++        return proxy
++    if isinstance(value, dict):
++        for key in ("stream", "body"):
++            if _is_event_stream(value.get(key)):
++                recorder = make_recorder({"ResponseMetadata": value.get("ResponseMetadata")} if key == "stream" else None)
++                proxy = _ObservedEventStream(value[key], recorder)
++                value[key] = proxy
++                recorder.start()
++                recorder.watch(proxy)
++                return value
++        return None
++    if "stream" in method.lower() and (inspect.isgenerator(value) or inspect.isasyncgen(value)):
++        recorder = make_recorder(None)
++        wrapped = _observe_sync(value, recorder, close_inner=True) if inspect.isgenerator(value) else _observe_async(value, recorder)
++        recorder.start()
++        recorder.watch(wrapped)
++        return wrapped
++    return None
+diff --git a/packages/papaya-ai-python/tests/test_streaming.py b/packages/papaya-ai-python/tests/test_streaming.py
+new file mode 100644
+index 0000000..ebdd108
+--- /dev/null
++++ b/packages/papaya-ai-python/tests/test_streaming.py
+@@ -0,0 +1,859 @@
++"""Streamed provider calls, checked against the real provider SDKs and a local mock server.
++
++Ground truth: each fixture in scripts/fixtures/streaming has the non-streamed
++equivalent of its stream next to it. The span recorded for the stream must
++match the span the same SDK records for that non-streamed response.
++"""
++
++import asyncio
++import functools
++import gc
++import json
++import pathlib
++import struct
++import sys
++import threading
++import time
++import unittest
++import weakref
++import zlib
++from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
++
++import anthropic
++import boto3
++import openai
++from google import genai
++
++ROOT = pathlib.Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT / "src"))
++
++from papaya_ai import Papaya
++
++FIXTURES = ROOT.parents[1] / "scripts" / "fixtures" / "streaming"
++EDGE_CASES = json.loads((FIXTURES / "edge-cases.json").read_text())
++TAGGED: dict = {}  # test name -> edge case ids it exercises
++RAN: set = set()  # tagged tests that ran
++COVERED: set = set()  # edge case ids whose tests passed (every subtest included)
++
++
++def cases(*ids):
++    """Tags a test with the edge cases (edge-cases.json) it exercises; they count as covered once it passes."""
++    def tag(fn):
++        TAGGED[fn.__qualname__] = ids
++
++        @functools.wraps(fn)
++        def run(self, *args, **kwargs):
++            RAN.add(fn.__qualname__)
++            result = fn(self, *args, **kwargs)
++            if getattr(self._outcome, "success", True):  # False once any subtest has failed
++                COVERED.update(ids)
++            return result
++        return run
++    return tag
++
++
++def tearDownModule():
++    # Only meaningful on a full run: a filtered run (-k, a single test) skips the check.
++    if RAN != set(TAGGED):
++        return
++    required = {case["id"] for case in EDGE_CASES["cases"] if "python" in case["sdks"]}
++    missing = required - COVERED
++    if missing:
++        raise AssertionError(f"edge cases without a passing test: {sorted(missing)}")
++
++
++def strip(value):
++    if isinstance(value, dict):
++        return {key: strip(item) for key, item in value.items() if item is not None}
++    if isinstance(value, list):
++        return [strip(item) for item in value]
++    return value
++
++
++def sse_events(text):
++    return [block + "\n\n" for block in text.replace("\r\n", "\n").split("\n\n") if block.strip()]
++
++
++def fixture(path):
++    return (FIXTURES / path).read_text()
++
++
++def expected(path):
++    return json.loads((FIXTURES / path).read_text())
++
++
++def eventstream_frame(event_type, payload):
++    headers = b""
++    for name, value in ((":event-type", event_type), (":content-type", "application/json"), (":message-type", "event")):
++        encoded_name, encoded_value = name.encode(), value.encode()
++        headers += struct.pack("!B", len(encoded_name)) + encoded_name + b"\x07" + struct.pack("!H", len(encoded_value)) + encoded_value
++    body = json.dumps(payload).encode()
++    prelude = struct.pack("!II", 12 + len(headers) + len(body) + 4, len(headers))
++    prelude += struct.pack("!I", zlib.crc32(prelude) & 0xFFFFFFFF)
++    message = prelude + headers + body
++    return message + struct.pack("!I", zlib.crc32(message) & 0xFFFFFFFF)
++
++
++def bedrock_stream(path):
++    return b"".join(eventstream_frame(item["event"], item["payload"]) for item in expected(path))
++
++
++class MockProvider:
++    """Local HTTP server replaying canned provider responses. No network."""
++
++    def __init__(self):
++        self.routes = []
++        self.requests = []
++        provider = self
++
++        class Handler(BaseHTTPRequestHandler):
++            protocol_version = "HTTP/1.1"
++
++            def log_message(self, *args):
++                pass
++
++            def do_POST(self):
++                body = self.rfile.read(int(self.headers.get("content-length") or 0))
++                provider.requests.append((self.path, json.loads(body or b"{}")))
++                for key, (status, content_type, chunks, delay) in provider.routes:
++                    if key in self.path:
++                        self.send_response(status)
++                        self.send_header("content-type", content_type)
++                        if delay:
++                            self.send_header("connection", "close")
++                            self.end_headers()
++                            for chunk in chunks:
++                                self.wfile.write(chunk)
++                                self.wfile.flush()
++                                time.sleep(delay)
++                            self.close_connection = True
++                        else:
++                            payload = b"".join(chunks)
++                            self.send_header("content-length", str(len(payload)))
++                            self.end_headers()
++                            self.wfile.write(payload)
++                        return
++                self.send_response(404)
++                self.send_header("content-length", "0")
++                self.end_headers()
++
++        class Server(ThreadingHTTPServer):
++            daemon_threads = True
++
++            def handle_error(self, request, client_address):
++                if not isinstance(sys.exc_info()[1], (BrokenPipeError, ConnectionResetError)):
++                    super().handle_error(request, client_address)  # clients that stop reading early are expected
++
++        self.httpd = Server(("127.0.0.1", 0), Handler)
++        self.url = f"http://127.0.0.1:{self.httpd.server_address[1]}"
++        threading.Thread(target=self.httpd.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
++
++    def route(self, key, body, content_type="text/event-stream", status=200, delay=0.0):
++        if isinstance(body, str):
++            events = [event.encode() for event in sse_events(body)]
++            chunks = events if delay else [b"".join(events)]
++        elif isinstance(body, bytes):
++            chunks = [body]
++        else:
++            chunks = [json.dumps(body).encode()]
++            content_type = "application/json"
++        self.routes = [item for item in self.routes if item[0] != key] + [(key, (status, content_type, chunks, delay))]
++        # Longest keys first, so "/converse-stream" wins over "/converse".
++        self.routes.sort(key=lambda item: -len(item[0]))
++
++    def close(self):
++        self.httpd.shutdown()
++        self.httpd.server_close()
++
++
++class StreamingTestCase(unittest.TestCase):
++    def setUp(self):
++        self.server = MockProvider()
++        self.captured = []
++        self.clients = []
++
++        def transport(_endpoint, _headers, body):
++            self.captured.append(json.loads(body.decode("utf-8")))
++            return 202, '{"accepted":1,"rejected":0}'
++
++        self.transport = transport
++        self.papaya = Papaya.init(api_key="papaya-test-token", endpoint="https://papaya.example/api/v1/ingest/traces",
++                                  capture="full", transport=transport)
++
++    def tearDown(self):
++        for client in self.clients:
++            if not isinstance(client, (openai.AsyncOpenAI, anthropic.AsyncAnthropic)):
++                client.close()  # genai.Client.close() closes its sync transport
++        self.server.close()
++
++    # ---- clients ---------------------------------------------------------
++    def openai_client(self, wrapped=True, cls=openai.OpenAI):
++        client = cls(api_key="sk-test", base_url=self.server.url + "/v1", max_retries=0)
++        self.clients.append(client)
++        return self.papaya.openai(client) if wrapped else client
++
++    def anthropic_client(self, wrapped=True, cls=anthropic.Anthropic):
++        client = cls(api_key="sk-test", base_url=self.server.url, max_retries=0)
++        self.clients.append(client)
++        return self.papaya.anthropic(client) if wrapped else client
++
++    def run_async(self, main):
++        async def run():
++            try:
++                return await main()
++            finally:
++                for client in self.clients:
++                    if isinstance(client, (openai.AsyncOpenAI, anthropic.AsyncAnthropic)):
++                        await client.close()
++                    elif isinstance(client, genai.Client):
++                        await client.aio.aclose()
++        return asyncio.run(run())
++
++    def gemini_client(self, wrapped=True):
++        client = genai.Client(api_key="test", http_options={"base_url": self.server.url})
++        self.clients.append(client)
++        return self.papaya.gemini(client) if wrapped else client
++
++    def bedrock_client(self, wrapped=True):
++        client = boto3.client("bedrock-runtime", region_name="us-east-1", endpoint_url=self.server.url,
++                              aws_access_key_id="test", aws_secret_access_key="test")
++        return self.papaya.bedrock(client) if wrapped else client
++
++    # ---- captured spans --------------------------------------------------
++    def spans(self, papaya=None):
++        (papaya or self.papaya).flush()
++        found = [span for batch in self.captured for trace in batch["traces"] for span in trace["spans"] if span["kind"] == "llm"]
++        self.captured.clear()
++        return found
++
++    def span(self, papaya=None):
++        spans = self.spans(papaya)
++        self.assertEqual(len(spans), 1, [span["name"] for span in spans])
++        return spans[0]
++
++    def assertSameCapture(self, streamed, non_streamed, drop=()):
++        """The streamed span carries what the non-streamed span carries."""
++        left, right = strip(streamed["outputPayload"]["value"]), strip(non_streamed["outputPayload"]["value"])
++        for key in drop:
++            left.pop(key, None)
++            right.pop(key, None)
++        self.assertEqual(left, right)
++        self.assertEqual(streamed["usage"], non_streamed["usage"])
++        self.assertEqual(streamed["modelRef"], non_streamed["modelRef"])
++        self.assertEqual(streamed["status"], "success")
++        self.assertEqual(streamed["attributes"]["stream"]["end"], "completed")
++
++
++class StreamReconstructionTest(StreamingTestCase):
++    """R cases: the reconstructed output and usage equal the non-streamed response."""
++
++    CHAT = ["text", "finish-length", "refusal", "logprobs", "tool-call", "parallel-tool-calls", "multiple-choices"]
++
++    def chat_pair(self, name, stream_body=None):
++        client = self.openai_client()
++        self.server.route("/chat/completions", expected(f"openai-chat/{name}.response.json"))
++        client.chat.completions.create(model="gpt-4o-2024-08-06", messages=[{"role": "user", "content": "hi"}])
++        non_streamed = self.span()
++        self.server.route("/chat/completions", stream_body or fixture(f"openai-chat/{name}.sse"))
++        chunks = list(client.chat.completions.create(model="gpt-4o-2024-08-06", messages=[{"role": "user", "content": "hi"}],
++                                                     stream=True, stream_options={"include_usage": True}))
++        self.assertTrue(chunks)
++        return self.span(), non_streamed
++
++    @cases("R01", "R03", "R04", "R05", "R06", "R07")
++    def test_openai_chat_streams_match_non_streamed_responses(self):
++        for name in self.CHAT:
++            with self.subTest(fixture=name):
++                streamed, non_streamed = self.chat_pair(name)
++                self.assertSameCapture(streamed, non_streamed)
++                self.assertEqual(strip(streamed["outputPayload"]["value"]), expected(f"openai-chat/{name}.response.json"))
++                provider_usage = expected(f"openai-chat/{name}.response.json")["usage"]
++                self.assertEqual(streamed["usage"]["inputTokens"], provider_usage["prompt_tokens"])
++                self.assertEqual(streamed["usage"]["outputTokens"], provider_usage["completion_tokens"])
++                self.assertEqual(streamed["attributes"]["stream"]["finishReason"],
++                                 expected(f"openai-chat/{name}.response.json")["choices"][0]["finish_reason"])
++                with self.openai_client().chat.completions.stream(model="gpt-4o-2024-08-06", messages=[{"role": "user", "content": "hi"}],
++                                                                   stream_options={"include_usage": True}) as stream:
++                    stream.until_done()
++                self.assertSameCapture(self.span(), non_streamed)
++        tools = expected("openai-chat/parallel-tool-calls.response.json")["choices"][0]["message"]["tool_calls"]
++        self.assertEqual([json.loads(call["function"]["arguments"]) for call in tools],
++                         [{"city": "Edinburgh", "country": "GB", "units": "c"}, {"ticker": "AAPL", "exchange": "NASDAQ"}])
++
++    @cases("R02")
++    def test_openai_chat_stream_without_include_usage_records_no_invented_usage(self):
++        events = [event for event in sse_events(fixture("openai-chat/tool-call.sse")) if '"choices":[],"usage"' not in event]
++        streamed, non_streamed = self.chat_pair("tool-call", "".join(events))
++        self.assertNotIn("usage", streamed)
++        output = strip(non_streamed["outputPayload"]["value"])
++        output.pop("usage")
++        self.assertEqual(strip(streamed["outputPayload"]["value"]), output)
++        self.assertGreater(streamed["attributes"]["stream"]["timeToFirstTokenMs"], 0)
++
++    @cases("R08", "R09", "R10")
++    def test_openai_responses_streams_match_non_streamed_responses(self):
++        for name, reason in (("text", "completed"), ("function-call", "completed"), ("incomplete", "incomplete:max_output_tokens")):
++            with self.subTest(fixture=name):
++                client = self.openai_client()
++                self.server.route("/responses", expected(f"openai-responses/{name}.response.json"))
++                client.responses.create(model="gpt-5.4-mini", input="hi")
++                non_streamed = self.span()
++                self.server.route("/responses", fixture(f"openai-responses/{name}.sse"))
++                events = [event.type for event in client.responses.create(model="gpt-5.4-mini", input="hi", stream=True)]
++                self.assertIn(events[-1], ("response.completed", "response.incomplete"))
++                streamed = self.span()
++                self.assertSameCapture(streamed, non_streamed)
++                self.assertEqual(streamed["attributes"]["stream"]["finishReason"], reason)
++                with client.responses.stream(model="gpt-5.4-mini", input="hi") as stream:
++                    stream.until_done()
++                self.assertSameCapture(self.span(), non_streamed)
++        self.assertEqual(expected("openai-responses/function-call.response.json")["usage"]["input_tokens_details"]["cached_tokens"], 64)
++
++    @cases("R27")
++    def test_responses_stream_cut_off_before_its_terminal_event(self):
++        client = self.openai_client()
++        self.server.route("/responses", fixture("openai-responses/truncated.sse"))
++        events = [event.type for event in client.responses.create(model="gpt-5.4-mini", input="hi", stream=True)]
++        self.assertEqual(events[-1], "response.function_call_arguments.delta")
++        span = self.span()
++        self.assertEqual((span["status"], span["attributes"]["stream"]["end"]), ("partial", "truncated"))
++        self.assertEqual(strip(span["outputPayload"]["value"]), strip(expected("openai-responses/truncated.expected.json")))
++        self.assertIsNone(span.get("usage"))
++        self.assertNotIn("finishReason", span["attributes"]["stream"])
++
++    @cases("R28")
++    def test_gemini_function_call_part_keeps_its_thought_signature(self):
++        truth = expected("gemini/function-call-signature.response.json")
++        client = self.gemini_client()
++        self.server.route(":generateContent", truth)
++        client.models.generate_content(model="gemini-3.5-flash", contents="hi")
++        non_streamed = self.span()
++        self.server.route(":streamGenerateContent", fixture("gemini/function-call-signature.sse"))
++        chunks = list(client.models.generate_content_stream(model="gemini-3.5-flash", contents="hi"))
++        self.assertEqual(len(chunks), 5)
++        streamed = self.span()
++        self.assertSameCapture(streamed, non_streamed, drop=("sdk_http_response", "automatic_function_calling_history"))
++        parts = streamed["outputPayload"]["value"]["candidates"][0]["content"]["parts"]
++        self.assertEqual([sorted(key for key in part if part[key] is not None) for part in parts],
++                         [["text", "thought"], ["text"], ["function_call", "thought_signature"], ["function_call"]])
++
++    ANTHROPIC = ["haiku-5-5-text", "haiku-5-5-tools", "haiku-5-5-thinking", "haiku-5-5-maxtok", "sdk-basic", "sdk-citations",
++                 "sdk-tool-use", "sdk-server-tool-use", "sdk-message-delta-fields", "sdk-message-delta-omitted-usage",
++                 "sdk-refusal", "sdk-incomplete-partial-json", "sdk-unknown-events", "sdk-tool-use-invalid-json"]
++
++    @cases("R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21")
++    def test_anthropic_streams_match_non_streamed_messages(self):
++        for name in self.ANTHROPIC:
++            with self.subTest(fixture=name):
++                client = self.anthropic_client()
++                truth = expected(f"anthropic/{name}.response.json")
++                self.server.route("/v1/messages", truth)
++                client.messages.create(model=truth["model"], max_tokens=64, messages=[{"role": "user", "content": "hi"}])
++                non_streamed = self.span()
++                self.server.route("/v1/messages", fixture(f"anthropic/{name}.sse"))
++                events = list(client.messages.create(model=truth["model"], max_tokens=64,
++                                                     messages=[{"role": "user", "content": "hi"}], stream=True))
++                self.assertTrue(events)
++                streamed = self.span()
++                self.assertSameCapture(streamed, non_streamed)
++                if name != "sdk-message-delta-fields":  # carries a datetime, serialized the same way as non-streamed
++                    self.assertEqual(strip(streamed["outputPayload"]["value"]), truth)
++                self.assertEqual(streamed["attributes"]["stream"]["finishReason"], truth["stop_reason"])
++                if name in ("sdk-tool-use-invalid-json", "sdk-unknown-events"):
++                    continue  # the SDK helper itself raises on these streams
++                with client.messages.stream(model=truth["model"], max_tokens=64, messages=[{"role": "user", "content": "hi"}]) as stream:
++                    final = stream.get_final_message()
++                self.assertEqual(strip(json.loads(final.model_dump_json())).get("usage"), truth["usage"])
++                self.assertSameCapture(self.span(), non_streamed)
++        thinking = expected("anthropic/haiku-5-5-thinking.response.json")["content"][0]
++        self.assertEqual(thinking["type"], "thinking")
++        self.assertTrue(thinking["thinking"] and thinking["signature"])
++        fields = expected("anthropic/sdk-message-delta-fields.response.json")["usage"]
++        self.assertEqual((fields["input_tokens"], fields["cache_read_input_tokens"]), (40, 7))
++
++    @cases("R22", "R23")
++    def test_gemini_streams_match_non_streamed_responses(self):
++        for name in ("text-thoughts", "function-calls"):
++            with self.subTest(fixture=name):
++                client = self.gemini_client()
++                self.server.route(":generateContent", expected(f"gemini/{name}.response.json"))
++                client.models.generate_content(model="gemini-3.5-flash", contents="hi")
++                non_streamed = self.span()
++                self.server.route(":streamGenerateContent", fixture(f"gemini/{name}.sse"))
++                chunks = list(client.models.generate_content_stream(model="gemini-3.5-flash", contents="hi"))
++                self.assertGreater(len(chunks), 1)
++                streamed = self.span()
++                # sdk_http_response carries transport headers, not model output.
++                self.assertSameCapture(streamed, non_streamed, drop=("sdk_http_response", "automatic_function_calling_history"))
++                self.assertEqual(streamed["attributes"]["stream"]["finishReason"], "STOP")
++        usage = expected("gemini/text-thoughts.response.json")["usageMetadata"]
++        self.assertEqual(usage["candidatesTokenCount"], 9)  # final cumulative count, not 3+6+9
++
++    @cases("R24", "R25")
++    def test_bedrock_streams_match_non_streamed_responses(self):
++        client = self.bedrock_client()
++        self.server.route("/converse", expected("bedrock/converse-tool-use.response.json"))
++        client.converse(modelId="anthropic.claude-haiku-5-5", messages=[{"role": "user", "content": [{"text": "hi"}]}])
++        non_streamed = self.span()
++        self.server.route("/converse-stream", bedrock_stream("bedrock/converse-tool-use.events.json"), "application/vnd.amazon.eventstream")
++        response = client.converse_stream(modelId="anthropic.claude-haiku-5-5", messages=[{"role": "user", "content": [{"text": "hi"}]}])
++        self.assertEqual([next(iter(event)) for event in response["stream"]][-1], "metadata")
++        streamed = self.span()
++        self.assertIn("ResponseMetadata", streamed["outputPayload"]["value"])
++        self.assertSameCapture(streamed, non_streamed, drop=("ResponseMetadata",))
++        self.assertEqual(streamed["usage"]["cacheReadInputTokens"], 256)
++
++        self.server.route("/invoke-with-response-stream", bedrock_stream("bedrock/invoke-anthropic.events.json"), "application/vnd.amazon.eventstream")
++        response = client.invoke_model_with_response_stream(modelId="anthropic.claude-haiku-5-5", body=json.dumps({"messages": []}))
++        decoded = [json.loads(event["chunk"]["bytes"]) for event in response["body"]]
++        self.assertEqual(decoded[-1]["type"], "message_stop")
++        streamed = self.span()
++        self.assertEqual(strip(streamed["outputPayload"]["value"]), strip(expected("bedrock/invoke-anthropic.response.json")))
++        self.assertEqual(streamed["usage"], {"inputTokens": 19, "outputTokens": 9, "totalTokens": 28})
++
++
++class StreamLifecycleTest(StreamingTestCase):
++    @cases("L01")
++    def test_sync_and_async_iteration_record_identical_spans(self):
++        def comparable(span):
++            return strip(span["outputPayload"]["value"]), span["usage"], span["status"], span["attributes"]["stream"]["end"]
++
++        self.server.route("/chat/completions", fixture("openai-chat/tool-call.sse"))
++        self.server.route("/v1/messages", fixture("anthropic/haiku-5-5-tools.sse"))
++        self.server.route(":streamGenerateContent", fixture("gemini/function-calls.sse"))
++        list(self.openai_client().chat.completions.create(model="m", messages=[], stream=True))
++        list(self.anthropic_client().messages.create(model="m", max_tokens=8, messages=[], stream=True))
++        with self.anthropic_client().messages.stream(model="m", max_tokens=8, messages=[]) as stream:
++            list(stream.text_stream)
++        gemini = self.gemini_client()
++        list(gemini.models.generate_content_stream(model="gemini-3.5-flash", contents="hi"))
++        sync_spans = [comparable(span) for span in self.spans()]
++
++        async def run():
++            stream = await self.openai_client(cls=openai.AsyncOpenAI).chat.completions.create(model="m", messages=[], stream=True)
++            async with stream:
++                [chunk async for chunk in stream]
++            stream = await self.anthropic_client(cls=anthropic.AsyncAnthropic).messages.create(model="m", max_tokens=8, messages=[], stream=True)
++            [event async for event in stream]
++            async with self.anthropic_client(cls=anthropic.AsyncAnthropic).messages.stream(model="m", max_tokens=8, messages=[]) as stream:
++                [text async for text in stream.text_stream]
++                await stream.get_final_message()
++            [chunk async for chunk in await gemini.aio.models.generate_content_stream(model="gemini-3.5-flash", contents="hi")]
++
++        self.run_async(run)
++        self.assertEqual([comparable(span) for span in self.spans()], sync_spans)
++        self.assertEqual(len(sync_spans), 4)
++
++    @cases("L01")
++    def test_async_openai_helpers_and_responses(self):
++        self.server.route("/chat/completions", fixture("openai-chat/tool-call.sse"))
++        self.server.route("/responses", fixture("openai-responses/function-call.sse"))
++        client = self.openai_client(cls=openai.AsyncOpenAI)
++
++        async def run():
++            async with client.chat.completions.stream(model="m", messages=[], stream_options={"include_usage": True}) as stream:
++                await stream.until_done()
++            [event async for event in await client.responses.create(model="m", input="hi", stream=True)]
++            async with client.responses.stream(model="m", input="hi") as stream:
++                await stream.until_done()
++
++        self.run_async(run)
++        recorded = self.spans()
++        self.assertEqual([(span["status"], span["attributes"]["stream"]["end"]) for span in recorded], [("success", "completed")] * 3)
++        self.assertEqual([span["usage"]["outputTokens"] for span in recorded],
++                         [expected("openai-chat/tool-call.response.json")["usage"]["completion_tokens"]]
++                         + [expected("openai-responses/function-call.response.json")["usage"]["output_tokens"]] * 2)
++
++    @cases("L02")
++    def test_early_exit_records_partial_output(self):
++        self.server.route("/chat/completions", fixture("openai-chat/text.sse"))
++        with self.openai_client().chat.completions.create(model="m", messages=[], stream=True) as stream:
++            received = ""
++            for chunk in stream:
++                received += chunk.choices[0].delta.content or ""
++                if len(received) > 20:
++                    break
++        span = self.span()
++        self.assertEqual(span["status"], "partial")
++        self.assertEqual(span["attributes"]["stream"]["end"], "closed")
++        self.assertEqual(span["outputPayload"]["value"]["choices"][0]["message"]["content"], received)
++        self.assertNotIn("usage", span)
++
++        self.server.route("/v1/messages", fixture("anthropic/haiku-5-5-text.sse"))
++        with self.anthropic_client().messages.stream(model="m", max_tokens=8, messages=[]) as stream:
++            first = next(iter(stream.text_stream))
++        span = self.span()
++        self.assertEqual((span["status"], span["attributes"]["stream"]["end"]), ("partial", "closed"))
++        self.assertEqual(span["outputPayload"]["value"]["content"][0]["text"], first)
++
++    @cases("L03")
++    def test_provider_error_mid_stream_propagates_unchanged_and_is_recorded(self):
++        events = sse_events(fixture("anthropic/haiku-5-5-text.sse"))[:6]
++        events.append('event: error\ndata: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}\n\n')
++        self.server.route("/v1/messages", "".join(events))
++        caught = None
++        try:
++            for _ in self.anthropic_client().messages.create(model="m", max_tokens=8, messages=[], stream=True):
++                pass
++        except anthropic.APIStatusError as error:
++            caught = error
++        self.assertIsNotNone(caught)
++        span = self.span()
++        self.assertEqual(span["status"], "failed")
++        self.assertEqual(span["attributes"]["stream"]["end"], "failed")
++        self.assertEqual(span["error"]["type"], type(caught).__name__)
++        self.assertIn("Overloaded", span["error"]["message"])
++        self.assertTrue(span["outputPayload"]["value"]["content"][0]["text"])
++
++    @cases("L04")
++    def test_never_iterated_stream_is_recorded_as_abandoned(self):
++        self.server.route("/chat/completions", fixture("openai-chat/text.sse"))
++        stream = self.openai_client().chat.completions.create(model="m", messages=[], stream=True)
++        del stream
++        gc.collect()
++        dropped_by = time.time()
++        time.sleep(0.2)  # the span is finished at the next safe point, but keeps the time the drop was noticed
++        span = self.span()
++        from datetime import datetime
++        self.assertLessEqual(datetime.fromisoformat(span["endedAt"].replace("Z", "+00:00")).timestamp(), dropped_by + 0.001)
++        self.assertEqual(span["status"], "partial")
++        self.assertEqual(span["attributes"]["stream"]["end"], "abandoned")
++        self.assertEqual(span["attributes"]["stream"]["chunks"], 0)
++        self.assertEqual(len(self.server.requests), 1)
++
++        # Papaya's hook adds no reference cycle: a dropped stream is freed by reference counting alone
++        # whenever the unwrapped SDK stream is (recent anthropic releases are; openai's stream holds a generator that refers back to it).
++        def freed_without_gc(client, **request):
++            stream = client.messages.create(**request) if hasattr(client, "messages") and not hasattr(client, "chat") else client.chat.completions.create(**request)
++            ref = weakref.ref(stream)
++            gc.disable()
++            try:
++                del stream
++                return ref() is None
++            finally:
++                gc.enable()
++        self.server.route("/v1/messages", fixture("anthropic/haiku-5-5-text.sse"))
++        anthropic_request = {"model": "m", "max_tokens": 8, "messages": [], "stream": True}
++        self.assertEqual(freed_without_gc(self.anthropic_client(), **anthropic_request), freed_without_gc(self.anthropic_client(wrapped=False), **anthropic_request))
++        openai_request = {"model": "m", "messages": [], "stream": True}
++        self.assertEqual(freed_without_gc(self.openai_client(), **openai_request), freed_without_gc(self.openai_client(wrapped=False), **openai_request))
++        gc.collect()
++        self.spans()
++
++        self.server.route(":streamGenerateContent", fixture("gemini/text-thoughts.sse"))
++        gemini = self.gemini_client()
++        generator = gemini.models.generate_content_stream(model="gemini-3.5-flash", contents="hi")
++        del generator
++        gc.collect()
++        self.assertEqual(self.span()["attributes"]["stream"]["end"], "abandoned")
++
++    @cases("L05")
++    def test_http_error_before_stream_starts(self):
++        self.server.route("/chat/completions", {"error": {"message": "bad model", "type": "invalid_request_error"}}, status=400)
++        with self.assertRaises(openai.BadRequestError):
++            self.openai_client().chat.completions.create(model="m", messages=[], stream=True)
++        self.server.route("/v1/messages", {"type": "error", "error": {"type": "authentication_error", "message": "bad key"}}, status=401)
++        with self.assertRaises(anthropic.AuthenticationError):
++            with self.anthropic_client().messages.stream(model="m", max_tokens=8, messages=[]):
++                pass
++        spans = self.spans()
++        self.assertEqual([(span["status"], span["error"]["type"]) for span in spans],
++                         [("failed", "BadRequestError"), ("failed", "AuthenticationError")])
++        self.assertTrue(all("stream" not in span["attributes"] or span["attributes"]["stream"]["end"] == "failed" for span in spans))
++
++    @cases("L06")
++    def test_stream_consumed_after_run_scope_exits(self):
++        self.server.route("/v1/messages", fixture("anthropic/haiku-5-5-tools.sse"))
++        client = self.anthropic_client()
++        with self.papaya.run({"workflowKey": "streaming_http_response"}):
++            stream = client.messages.create(model="m", max_tokens=8, messages=[], stream=True)
++        self.assertEqual(self.spans(), [])  # trace waits for its open stream
++        list(stream)
++        span = self.span()
++        self.assertEqual(span["status"], "success")
++        self.assertEqual(len(span["outputPayload"]["value"]["content"]), 2)
++
++    @cases("L07", "L08")
++    def test_implicit_trace_and_timing_follow_the_stream(self):
++        self.server.route("/chat/completions", fixture("openai-chat/finish-length.sse"), delay=0.05)
++        stream = self.openai_client().chat.completions.create(model="m", messages=[], stream=True)
++        returned_at = time.time()
++        list(stream)
++        self.papaya.flush()
++        trace = self.captured[0]["traces"][0]
++        self.captured.clear()
++        root, llm = trace["spans"][0], trace["spans"][1]
++
++        def at(value):
++            from datetime import datetime
++            return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
++
++        self.assertGreaterEqual(at(llm["endedAt"]) - returned_at, 0.15)
++        self.assertGreaterEqual(at(root["endedAt"]), at(llm["endedAt"]))
++        timing = llm["attributes"]["stream"]
++        self.assertLess(timing["timeToFirstChunkMs"], timing["timeToFirstTokenMs"] + 1)
++        self.assertLess(timing["timeToFirstTokenMs"], (at(llm["endedAt"]) - at(llm["startedAt"])) * 1000)
++        self.assertEqual(timing["chunks"], 4)
++
++    @cases("L09")
++    def test_asyncio_cancellation_mid_stream(self):
++        self.server.route("/chat/completions", fixture("openai-chat/text.sse"), delay=0.05)
++        client = self.openai_client(cls=openai.AsyncOpenAI)
++        received = []
++
++        async def consume():
++            stream = await client.chat.completions.create(model="m", messages=[], stream=True)
++            async for chunk in stream:
++                received.append(chunk)
++
++        async def run():
++            task = asyncio.ensure_future(consume())
++            while len(received) < 2:
++                await asyncio.sleep(0.01)
++            task.cancel()
++            with self.assertRaises(asyncio.CancelledError):
++                await task
++
++        self.run_async(run)
++        span = self.span()
++        self.assertEqual((span["status"], span["attributes"]["stream"]["end"]), ("partial", "cancelled"))
++
++
++class StreamFallbackAndShutdownTest(StreamingTestCase):
++
++    @cases("L11")
++    def test_stream_hook_that_cannot_be_installed_falls_back_to_a_plain_span(self):
++        # An SDK whose stream keeps its first iterator and silently ignores later writes.
++        def frozen(cls):
++            original = cls.__dict__.get("_iterator")  # a cached_property in recent anthropic releases
++
++            def get(stream):
++                if "_frozen_iterator" not in stream.__dict__:
++                    stream.__dict__["_frozen_iterator"] = original.func(stream)
++                return stream.__dict__["_frozen_iterator"]
++
++            def set_(stream, value):
++                stream.__dict__.setdefault("_frozen_iterator", value)
++            cls._iterator = property(get, set_)
++            self.addCleanup(lambda: setattr(cls, "_iterator", original) if original is not None else delattr(cls, "_iterator"))
++        frozen(openai.Stream)
++        frozen(anthropic.Stream)
++
++        self.server.route("/chat/completions", fixture("openai-chat/text.sse"))
++        reference = list(self.openai_client(wrapped=False).chat.completions.create(model="m", messages=[], stream=True))
++        with self.papaya.run({"workflowKey": "frozen_stream"}):
++            chunks = list(self.openai_client().chat.completions.create(model="m", messages=[], stream=True))
++        self.assertEqual([chunk.to_dict() for chunk in chunks], [chunk.to_dict() for chunk in reference])
++
++        self.server.route("/v1/messages", fixture("anthropic/haiku-5-5-text.sse"))
++        with self.papaya.run({"workflowKey": "frozen_helper"}):
++            with self.anthropic_client().messages.stream(model="m", max_tokens=8, messages=[]) as stream:
++                final = stream.get_final_message()
++        self.assertEqual(final.content[0].text, expected("anthropic/haiku-5-5-text.response.json")["content"][0]["text"])
++
++        spans = self.spans()  # both traces were exported
++        self.assertEqual([(span["status"], "stream" in span.get("attributes", {})) for span in spans], [("success", False), ("success", False)])
++        self.assertNotIn("stream_reconstruction_failed", [item["code"] for item in self.papaya.export_status()["diagnostics"]])
++        self.assertEqual(self.papaya.export_status()["active"]["unfinishedTraces"], 0)
++
++    @cases("L12")
++    def test_close_records_open_streams_and_exports_their_traces(self):
++        client = self.anthropic_client()
++        self.server.route("/v1/messages", expected("anthropic/haiku-5-5-text.response.json"))
++        with self.papaya.run({"workflowKey": "held_stream"}):
++            client.messages.create(model="m", max_tokens=8, messages=[])
++            self.server.route("/v1/messages", fixture("anthropic/haiku-5-5-text.sse"), delay=0.005)
++            stream = client.messages.create(model="m", max_tokens=8, messages=[], stream=True)
++        iterator = iter(stream)
++        for _ in range(4):
++            next(iterator)
++        self.assertEqual(self.papaya.export_status()["active"]["unfinishedTraces"], 1)  # waiting for the held stream
++        self.papaya.close()
++        stream.close()
++        traces = [trace for batch in self.captured for trace in batch["traces"]]
++        self.captured.clear()
++        self.assertEqual(len(traces), 1)
++        llm = [span for span in traces[0]["spans"] if span["kind"] == "llm"]
++        self.assertEqual([(span["status"], span.get("attributes", {}).get("stream", {}).get("end")) for span in llm],
++                         [("success", None), ("partial", "open")])
++        self.assertEqual(llm[1]["attributes"]["stream"]["chunks"], 4)
++        self.assertTrue(llm[1]["outputPayload"]["value"]["content"][0]["text"])
++
++        # aclose() does the same for async streams.
++        papaya = Papaya.init(api_key="papaya-test-token", endpoint="https://papaya.example/api/v1/ingest/traces",
++                             capture="full", transport=self.transport)
++
++        async def main():
++            async_client = papaya.anthropic(self.anthropic_client(wrapped=False, cls=anthropic.AsyncAnthropic))
++            held = await async_client.messages.create(model="m", max_tokens=8, messages=[], stream=True)
++            await held.__anext__()
++            await papaya.aclose()
++            await held.close()
++        self.run_async(main)
++        held_span = [span for batch in self.captured for trace in batch["traces"] for span in trace["spans"] if span["kind"] == "llm"]
++        self.assertEqual([(span["status"], span["attributes"]["stream"]["end"]) for span in held_span], [("partial", "open")])
++
++    @cases("L13")
++    def test_stream_manager_never_entered_is_recorded_as_not_sent(self):
++        self.server.route("/v1/messages", fixture("anthropic/haiku-5-5-text.sse"))
++        manager = self.anthropic_client().messages.stream(model="m", max_tokens=8, messages=[])
++        del manager
++        gc.collect()
++        span = self.span()
++        self.assertEqual((span["status"], span["attributes"]["stream"]["end"]), ("unknown", "not_sent"))
++        self.assertEqual(self.server.requests, [])
++
++
++class StreamTransparencyTest(StreamingTestCase):
++    @cases("T01")
++    def test_application_receives_the_provider_objects(self):
++        self.server.route("/chat/completions", fixture("openai-chat/text.sse"))
++        stream = self.openai_client().chat.completions.create(model="m", messages=[], stream=True)
++        self.assertIs(type(stream), openai.Stream)
++        self.assertEqual(stream.response.status_code, 200)
++        with stream as same:
++            self.assertIs(same, stream)
++            first = next(stream)
++            rest = list(stream)
++        self.assertEqual(first.choices[0].delta.role, "assistant")
++        self.assertTrue(rest)
++
++        self.server.route("/v1/messages", fixture("anthropic/haiku-5-5-tools.sse"))
++        manager = self.anthropic_client().messages.stream(model="m", max_tokens=8, messages=[])
++        from anthropic.lib.streaming import MessageStream, MessageStreamManager
++        self.assertIsInstance(manager, MessageStreamManager)
++        with manager as stream:
++            self.assertIs(type(stream), MessageStream)
++            message = stream.get_final_message()
++        self.assertEqual([block.name for block in message.content], ["get_reservation", "get_flight_status"])
++        self.assertEqual(message.content[1].input, {"flight_number": "HAT170", "date": "2024-05-16"})
++
++        async def run():
++            stream = await self.openai_client(cls=openai.AsyncOpenAI).chat.completions.create(model="m", messages=[], stream=True)
++            self.assertIs(type(stream), openai.AsyncStream)
++            first = await stream.__anext__()
++            await stream.close()
++            return first
++
++        self.assertEqual(self.run_async(run).choices[0].delta.role, "assistant")
++        self.assertEqual([span["attributes"]["stream"]["end"] for span in self.spans()], ["completed", "completed", "closed"])
++
++    @cases("T02", "T03")
++    def test_chunks_and_requests_match_the_unwrapped_client(self):
++        self.server.route("/chat/completions", fixture("openai-chat/parallel-tool-calls.sse"))
++        self.server.route("/v1/messages", fixture("anthropic/haiku-5-5-thinking.sse"))
++        self.server.route(":streamGenerateContent", fixture("gemini/function-calls.sse"))
++        self.server.route("/converse-stream", bedrock_stream("bedrock/converse-tool-use.events.json"), "application/vnd.amazon.eventstream")
++
++        def run(wrapped):
++            out = [chunk.model_dump() for chunk in self.openai_client(wrapped).chat.completions.create(model="m", messages=[], stream=True)]
++            out += [event.model_dump() for event in self.anthropic_client(wrapped).messages.create(model="m", max_tokens=8, messages=[], stream=True)]
++            gemini = self.gemini_client(wrapped)  # keep a reference: a dropped genai.Client closes its connection
++            out += [chunk.model_dump(exclude={"sdk_http_response"}) for chunk in gemini.models.generate_content_stream(model="gemini-3.5-flash", contents="hi")]
++            out += list(self.bedrock_client(wrapped).converse_stream(modelId="m", messages=[])["stream"])
++            return out
++
++        unwrapped = run(False)
++        unwrapped_requests = len(self.server.requests)
++        self.assertEqual(run(True), unwrapped)
++        self.assertEqual(len(self.server.requests) - unwrapped_requests, unwrapped_requests)
++        self.assertEqual(len(self.spans()), 4)
++
++    @cases("T04")
++    def test_chunks_reach_the_app_before_the_next_is_pulled(self):
++        log = []
++
++        class Models:
++            def generate_content_stream(self, **_kwargs):
++                for index in range(3):
++                    log.append(f"pulled {index}")
++                    yield {"candidates": [{"content": {"parts": [{"text": str(index)}], "role": "model"}, "index": 0}]}
++
++        client = self.papaya.gemini(type("Client", (), {"models": Models()})())
++        for chunk in client.models.generate_content_stream(model="g", contents="hi"):
++            log.append(f"got {chunk['candidates'][0]['content']['parts'][0]['text']}")
++        self.assertEqual(log, ["pulled 0", "got 0", "pulled 1", "got 1", "pulled 2", "got 2"])
++
++        self.server.route("/chat/completions", fixture("openai-chat/finish-length.sse"), delay=0.1)
++        started = time.perf_counter()
++        stream = self.openai_client().chat.completions.create(model="m", messages=[], stream=True)
++        first_at = None
++        for _ in stream:
++            first_at = first_at or time.perf_counter() - started
++        self.assertLess(first_at, 0.25)  # the first chunk arrives long before the ~0.5 s stream ends
++        self.assertEqual(len(self.spans()), 2)
++
++    @cases("T05")
++    def test_reconstruction_failure_never_reaches_the_app(self):
++        class Exploding:
++            @property
++            def candidates(self):
++                raise RuntimeError("telemetry-only failure")
++
++        class Models:
++            def generate_content_stream(self, **_kwargs):
++                yield Exploding()
++                yield {"candidates": [{"content": {"parts": [{"text": "after"}]}, "index": 0}]}
++
++        client = self.papaya.gemini(type("Client", (), {"models": Models()})())
++        received = list(client.models.generate_content_stream(model="g", contents="hi"))
++        self.assertEqual(len(received), 2)
++        span = self.span()
++        self.assertNotIn("outputPayload", span)
++        self.assertEqual(span["attributes"]["stream"]["chunks"], 2)
++        codes = [item["code"] for item in self.papaya.export_status()["diagnostics"]]
++        self.assertIn("stream_reconstruction_failed", codes)
++
++    @cases("T06")
++    def test_capture_modes_apply_to_reconstructed_output(self):
++        text = fixture("anthropic/haiku-5-5-text.sse").replace("Airlines overbook fl", "Email ada@example.com: fl")
++        self.server.route("/v1/messages", text)
++        for mode in ("metadata", "redacted", "full"):
++            with self.subTest(mode=mode):
++                papaya = Papaya.init(api_key="papaya-test-token", capture=mode, transport=self.transport)
++                client = papaya.anthropic(anthropic.Anthropic(api_key="sk-test", base_url=self.server.url, max_retries=0))
++                list(client.messages.create(model="m", max_tokens=8, messages=[], stream=True))
++                span = self.span(papaya)
++                self.assertEqual(span["outputPayload"]["redactionState"], mode)
++                self.assertEqual(span["usage"]["outputTokens"], 98)
++                exported = json.dumps(span)
++                if mode == "metadata":
++                    self.assertNotIn("value", span["outputPayload"])
++                    self.assertGreater(span["outputPayload"]["byteLength"], 0)
++                elif mode == "redacted":
++                    self.assertNotIn("ada@example.com", exported)
++                    self.assertIn("[redacted-email]", exported)
++                else:
++                    self.assertIn("ada@example.com", exported)
++
++    @cases("T07")
++    def test_papaya_call_options_are_stripped_from_streamed_calls(self):
++        self.server.route("/chat/completions", fixture("openai-chat/text.sse"))
++        list(self.openai_client().chat.completions.create(model="m", messages=[], stream=True, papaya={"sessionId": "session-9"}))
++        self.assertNotIn("papaya", self.server.requests[-1][1])
++        self.assertTrue(self.server.requests[-1][1]["stream"])
++        self.papaya.flush()
++        self.assertEqual(self.captured[0]["traces"][0]["sessionId"], "session-9")
++
++    @cases("T08")
++    def test_trace_byte_limit_does_not_affect_the_app_stream(self):
++        papaya = Papaya.init(api_key="papaya-test-token", capture="full", transport=self.transport, max_trace_bytes=2048)
++        self.server.route("/chat/completions", fixture("openai-chat/multiple-choices.sse"))
++        client = papaya.openai(openai.OpenAI(api_key="sk-test", base_url=self.server.url + "/v1", max_retries=0))
++        chunks = list(client.chat.completions.create(model="m", messages=[], stream=True))
++        self.assertEqual(len(chunks), 49)
++        self.assertEqual(self.spans(papaya), [])
++        self.assertIn("trace_bytes_capacity", [item["code"] for item in papaya.export_status()["diagnostics"]])
++
++
++class EdgeCaseCoverageTest(unittest.TestCase):
++    def test_every_python_edge_case_has_a_test(self):
++        # Static half of the check; tearDownModule asserts that those tests passed.
++        required = {case["id"] for case in EDGE_CASES["cases"] if "python" in case["sdks"]}
++        tagged = {item for ids in TAGGED.values() for item in ids}
++        self.assertEqual(required - tagged, set())
++        self.assertEqual(tagged - required, set())
++
++
++if __name__ == "__main__":
++    unittest.main()
+-- 
+2.50.1 (Apple Git-155)
+

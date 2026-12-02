@@ -1,0 +1,51 @@
+{
+  "node": "v24.12.0",
+  "openai": "6.49.0",
+  "anthropic": "0.113.0",
+  "results": {
+    "openai chat.completions (stream: true), 2000 chunks": {
+      "chunks": 2002,
+      "runs": 40,
+      "plain_us_per_chunk_median": 3.228,
+      "overhead_us_per_chunk_median": 0.473,
+      "overhead_us_per_chunk_ci95": [
+        0.42,
+        0.596
+      ],
+      "overhead_pct_of_sdk_cost": 14.64
+    },
+    "anthropic messages (stream: true), 2000 chunks": {
+      "chunks": 2005,
+      "runs": 40,
+      "plain_us_per_chunk_median": 3.302,
+      "overhead_us_per_chunk_median": 0.47,
+      "overhead_us_per_chunk_ci95": [
+        0.404,
+        0.56
+      ],
+      "overhead_pct_of_sdk_cost": 14.22
+    },
+    "openai chat.completions (stream: true), 100000 chunks": {
+      "chunks": 100002,
+      "runs": 10,
+      "plain_us_per_chunk_median": 3.463,
+      "overhead_us_per_chunk_median": 0.314,
+      "overhead_us_per_chunk_ci95": [
+        -0.04,
+        0.566
+      ],
+      "overhead_pct_of_sdk_cost": 9.07
+    },
+    "anthropic messages (stream: true), 100000 chunks": {
+      "chunks": 100005,
+      "runs": 10,
+      "plain_us_per_chunk_median": 3.539,
+      "overhead_us_per_chunk_median": 0.456,
+      "overhead_us_per_chunk_ci95": [
+        0.261,
+        0.576
+      ],
+      "overhead_pct_of_sdk_cost": 12.88
+    }
+  }
+}

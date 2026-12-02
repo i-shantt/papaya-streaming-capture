@@ -1,0 +1,1536 @@
+From cd1a63036148fd61221c722825409fcbb910ea9f Mon Sep 17 00:00:00 2001
+From: i-shantt <164677846+i-shantt@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 00:59:38 -0800
+Subject: [PATCH 3/4] Capture streamed provider responses in the TypeScript SDK
+
+- Observe OpenAI and Anthropic streams in place and return the SDK's own
+  promise for streamed requests, so .withResponse(), tee() and
+  toReadableStream() keep working.
+- Cover the stream helpers (messages.stream(), chat.completions.stream(),
+  responses.stream()) through their event emitter, Gemini
+  generateContentStream, Bedrock ConverseStream and
+  InvokeModelWithResponseStream, and Vercel streamText without consuming it.
+- Count a stream as open only once its hook is in place; if the hook cannot
+  be installed, the call is recorded as before.
+- Share the reconstruction rules and span fields with the Python SDK; record
+  aborts and dropped streams (FinalizationRegistry) as partial spans, and
+  finish streams still open at close() as partial (end "open").
+- Run test/streaming.test.ts against real provider SDKs and a local server
+  as part of npm test.
+---
+ package.json           |   2 +-
+ src/index.ts           |  81 ++++-
+ src/streaming.ts       | 654 ++++++++++++++++++++++++++++++++++++++++
+ test/streaming.test.ts | 663 +++++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 1396 insertions(+), 4 deletions(-)
+ create mode 100644 src/streaming.ts
+ create mode 100644 test/streaming.test.ts
+
+diff --git a/package.json b/package.json
+index 72f7e62..074e197 100644
+--- a/package.json
++++ b/package.json
+@@ -68,7 +68,7 @@
+     "prebuild": "npm run check:node",
+     "prepack": "npm run build",
+     "pretest": "npm run check:node",
+-    "test": "node --import tsx --test test/redaction.test.ts test/exporter.test.ts test/multipart.test.ts test/usage-parity.test.ts && node --import tsx test/sdk.test.ts && node --import tsx test/adoption-marker.test.ts && node --import tsx test/langchain.test.ts && node --import tsx test/provider-matrix.test.ts",
++    "test": "node --import tsx --test test/redaction.test.ts test/exporter.test.ts test/multipart.test.ts test/usage-parity.test.ts && node --import tsx test/sdk.test.ts && node --import tsx test/adoption-marker.test.ts && node --import tsx test/langchain.test.ts && node --import tsx test/provider-matrix.test.ts && node --expose-gc --import tsx test/streaming.test.ts",
+     "pretypecheck": "npm run check:node",
+     "typecheck": "tsc --project tsconfig.json --noEmit && tsc --project tsconfig.test.json"
+   },
+diff --git a/src/index.ts b/src/index.ts
+index 5c755f1..a728d26 100644
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
+ import { redactPapayaSdkEmailAddresses } from "./redaction.js";
+ import { PapayaCaptureError, PapayaExporter, type PapayaExporterOptions, type PapayaExportResult, type PapayaFrozenBatch } from "./exporter.js";
+ import { papayaUsageFromResult, papayaModelFromResult } from "./usage.js";
++import { instrumentStream, streamRequested, StreamRecorder, type StreamEnd } from "./streaming.js";
+ export { PapayaCaptureError } from "./exporter.js";
+ export type { PapayaExporterOptions, PapayaExportSnapshot, PapayaExportReceipt } from "./exporter.js";
+ 
+@@ -489,6 +490,14 @@ export class Papaya {
+   private readonly spanOwners = new WeakMap<TraceSpan, ActiveRun>();
+   private readonly completedSizes = new Map<ActiveRun, number>();
+   private admissionClosed = false;
++  // Streamed provider calls still being read, per run. A run whose scope ends
++  // while one is open (e.g. a stream returned to a streaming HTTP response) is
++  // frozen when its last stream finishes.
++  private readonly openStreams = new Map<ActiveRun, number>();
++  private readonly awaitingStreams = new Set<ActiveRun>();
++  private readonly implicitRuns = new WeakSet<ActiveRun>();
++  private readonly streamedRuns = new WeakSet<ActiveRun>();
++  private readonly openRecorders = new Set<StreamRecorder>();
+ 
+   private constructor(options: PapayaOptions = {}) {
+     const {
+@@ -679,6 +688,9 @@ export class Papaya {
+   async close(timeoutMs = 5_000): Promise<PapayaFlushResult> {
+     if (!Number.isFinite(timeoutMs) || timeoutMs < 0) throw new RangeError("timeoutMs must be finite and nonnegative");
+     this.admissionClosed = true;
++    // Streams still open at shutdown would hold their traces forever: record
++    // what was read so far as partial ("open") and let those traces complete.
++    for (const recorder of [...this.openRecorders]) recorder.finish("open");
+     const until = performance.now() + timeoutMs;
+     const targets: ReturnType<PapayaExporter["targets"]> = [];
+     let result: PapayaExportResult;
+@@ -989,6 +1001,12 @@ export class Papaya {
+       ...(error !== undefined ? { error: errorPayload(error) } : {}),
+     });
+     this.accountSpan(run.spans[0]!);
++    if (this.openStreams.get(run)) { this.awaitingStreams.add(run); return; }
++    this.completeRun(run);
++  }
++
++  private completeRun(run: ActiveRun): void {
++    this.awaitingStreams.delete(run);
+     const size = this.captureSize(run), previous = this.active.get(run)!.size;
+     if (size > this.exporter.limits.maxTraceBytes) { this.active.delete(run); throw this.captureError("trace_bytes_capacity", size); }
+     try { this.checkCapacity(size - previous); } catch (error) { this.active.delete(run); throw error; }
+@@ -1011,19 +1029,26 @@ export class Papaya {
+     let implicitRun: ActiveRun;
+     try { implicitRun = this.createRun({ workflowKey: implicitRunOptions.workflowKey ?? `${provider}.${path.join(".")}`, ...implicitRunOptions }); }
+     catch (failure) { this.telemetryFailure(failure); return call(providerArgs); }
++    this.implicitRuns.add(implicitRun);
+     return storage.run(implicitRun, () => {
+       try {
+         const result = this.captureProviderCallInRun(provider, path, (nextArgs) => call(nextArgs), providerArgs, implicitRunOptions);
++        // A streamed response finishes its implicit run when the stream ends.
++        const finishUnlessStreamed = () => { if (!this.streamedRuns.has(implicitRun)) this.safelyFinish(implicitRun, "success"); };
+         if (isPromiseLike(result)) {
++          if (keepsProviderPromise(result, providerArgs)) {
++            result.then(finishUnlessStreamed, (error: unknown) => this.safelyFinish(implicitRun, "failed", error));
++            return result;
++          }
+           return result.then((value) => {
+-            this.safelyFinish(implicitRun, "success");
++            finishUnlessStreamed();
+             return value;
+           }, (error) => {
+             this.safelyFinish(implicitRun, "failed", error);
+             throw error;
+           }) as T;
+         }
+-        this.safelyFinish(implicitRun, "success");
++        finishUnlessStreamed();
+         return result;
+       } catch (error) {
+         this.safelyFinish(implicitRun, "failed", error);
+@@ -1065,10 +1090,11 @@ export class Papaya {
+     this.spanOwners.set(span, run); this.active.get(run)?.spans.set(span, -1); this.accountSpan(span);
+     } catch (failure) { this.telemetryFailure(failure, run); return call(args); }
+ 
+-    const finish = (status: SpanStatus, result?: unknown, error?: unknown): void => {
++    const finish = (status: SpanStatus, result?: unknown, error?: unknown, attributes?: Record<string, unknown>): void => {
+       try {
+       span.endedAt = iso();
+       span.status = status;
++      if (attributes) span.attributes = { ...span.attributes, ...attributes };
+       if (result !== undefined) {
+         span.outputPayload = payload(result, this.options.capture);
+         span.usage = this.captureUsage(result);
+@@ -1079,10 +1105,53 @@ export class Papaya {
+       } catch (failure) { this.telemetryFailure(failure, run); }
+     };
+ 
++    const started = performance.now();
++    const finishStream = (recorder: StreamRecorder, end: StreamEnd, error?: unknown): void => {
++      this.openRecorders.delete(recorder);
++      let result: unknown;
++      try {
++        if (end === "completed" && recorder.output === undefined && !recorder.accumulator.terminal()) end = "truncated"; // ended without the provider's end-of-response signal
++        result = recorder.output !== undefined ? recorder.output : recorder.reconstructionFailed ? undefined : recorder.accumulator.result();
++      } catch { result = undefined; recorder.reconstructionFailed = true; }
++      if (recorder.reconstructionFailed) this.exporter.note("stream_reconstruction_failed");
++      let finishReason: unknown;
++      try { finishReason = recorder.accumulator.finishReason() ?? (recorder.output as { finishReason?: unknown } | undefined)?.finishReason; } catch { finishReason = undefined; }
++      const status: SpanStatus = end === "completed" ? "success" : end === "failed" ? "failed" : "partial";
++      finish(status, result, error, { stream: { ...recorder.timing(), end, ...(finishReason !== undefined ? { finishReason } : {}) } });
++      const remaining = (this.openStreams.get(run) ?? 1) - 1;
++      if (remaining > 0) { this.openStreams.set(run, remaining); return; }
++      this.openStreams.delete(run);
++      if (this.implicitRuns.has(run)) this.safelyFinish(run, status, error);
++      else if (this.awaitingStreams.has(run)) {
++        try { if (this.active.has(run)) this.completeRun(run); else this.awaitingStreams.delete(run); }
++        catch (failure) { this.awaitingStreams.delete(run); this.telemetryFailure(failure, run); }
++      }
++    };
++    const captureStream = (value: unknown): unknown => {
++      if (!this.active.has(run)) return undefined;
++      try {
++        return instrumentStream(value, path.at(-1) ?? "", (base) => new StreamRecorder((recorder) => {
++          // Called only once the stream's hook is in place.
++          this.openRecorders.add(recorder);
++          this.openStreams.set(run, (this.openStreams.get(run) ?? 0) + 1);
++          this.streamedRuns.add(run);
++        }, finishStream, started, base));
++      } catch (failure) { this.telemetryFailure(failure); return undefined; }
++    };
++
+     try {
+       const result = call(args);
+       if (isPromiseLike(result)) {
++        if (keepsProviderPromise(result, args)) {
++          // Observe on the side so the app keeps the SDK's own promise
++          // (.withResponse(), .asResponse()); this callback runs before the app's.
++          result.then((value) => { if (captureStream(value) === undefined) finish("success", value); },
++            (error: unknown) => finish("failed", undefined, error));
++          return result;
++        }
+         return result.then((value) => {
++          const streamed = captureStream(value);
++          if (streamed !== undefined) return streamed;
+           finish("success", value);
+           return value;
+         }, (error) => {
+@@ -1090,6 +1159,8 @@ export class Papaya {
+           throw error;
+         }) as T;
+       }
++      const streamed = captureStream(result);
++      if (streamed !== undefined) return streamed as T;
+       finish("success", result);
+       return result;
+     } catch (error) {
+@@ -1098,3 +1169,7 @@ export class Papaya {
+     }
+   }
+ }
++
++/** A streamed request whose SDK promise carries helpers (Stainless APIPromise) is returned untouched. */
++const keepsProviderPromise = (result: unknown, args: unknown[]): boolean =>
++  streamRequested(args) && typeof (result as { withResponse?: unknown }).withResponse === "function";
+diff --git a/src/streaming.ts b/src/streaming.ts
+new file mode 100644
+index 0000000..a5b6c66
+--- /dev/null
++++ b/src/streaming.ts
+@@ -0,0 +1,654 @@
++// Capture for streamed provider responses.
++//
++// A streamed call returns before the model has produced anything, so the span
++// cannot be finished when the call returns. Instead the provider's own stream
++// object is observed in place: every chunk the application pulls is folded
++// into the non-streamed equivalent of the response, and the span is finished
++// when the stream is exhausted, closed, fails, or is dropped. The application
++// keeps the object the provider SDK returned; nothing is read ahead or buffered.
++
++export type StreamEnd = "completed" | "truncated" | "closed" | "failed" | "aborted" | "abandoned" | "open";
++
++type Json = Record<string, any>;
++
++// Event types that identify an Anthropic stream ("ping" and "error" are shared
++// with other providers, so they never decide the stream kind on their own).
++const ANTHROPIC_EVENTS = new Set(["message_start", "content_block_start", "content_block_delta", "content_block_stop", "message_delta", "message_stop"]);
++const BEDROCK_EVENTS = ["messageStart", "contentBlockStart", "contentBlockDelta", "contentBlockStop", "messageStop", "metadata"] as const;
++
++const isRecord = (value: unknown): value is Json => Boolean(value) && typeof value === "object" && !Array.isArray(value);
++const plain = (value: unknown): any => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
++const defined = (record: Json): Json => Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined && value !== null));
++
++class Incomplete extends Error {}
++
++/** Parses a JSON prefix, dropping the value that was cut off. Throws SyntaxError for input that is not JSON. */
++const parsePartialJson = (text: string): unknown => {
++  let at = 0;
++  const space = (): string => {
++    while (at < text.length && " \t\r\n".includes(text[at]!)) at++;
++    if (at >= text.length) throw new Incomplete();
++    return text[at]!;
++  };
++  const string = (): string => {
++    let end = at + 1;
++    while (end < text.length) {
++      if (text[end] === "\\") { end += 2; continue; }
++      if (text[end] === "\"") { const value = JSON.parse(text.slice(at, end + 1)) as string; at = end + 1; return value; }
++      end++;
++    }
++    throw new Incomplete();
++  };
++  const container = (close: string, result: Json | unknown[]): unknown => {
++    at++;
++    try {
++      if (space() === close) { at++; return result; }
++      for (;;) {
++        if (Array.isArray(result)) result.push(value());
++        else {
++          if (space() !== "\"") throw new SyntaxError("invalid JSON");
++          const key = string();
++          if (space() !== ":") throw new SyntaxError("invalid JSON");
++          at++;
++          result[key] = value();
++        }
++        const char = space(); at++;
++        if (char === close) return result;
++        if (char !== ",") throw new SyntaxError("invalid JSON");
++      }
++    } catch (error) {
++      if (!(error instanceof Incomplete)) throw error;
++      at = text.length;
++      return result;
++    }
++  };
++  const value = (): unknown => {
++    const char = space();
++    if (char === "{") return container("}", {});
++    if (char === "[") return container("]", []);
++    if (char === "\"") return string();
++    for (const [word, literal] of [["true", true], ["false", false], ["null", null]] as const) {
++      if (text.startsWith(word, at)) { at += word.length; return literal; }
++      if (word.startsWith(text.slice(at))) throw new Incomplete();
++    }
++    const start = at;
++    while (at < text.length && "+-0123456789.eE".includes(text[at]!)) at++;
++    if (at === start) throw new SyntaxError("invalid JSON");
++    if (at >= text.length) throw new Incomplete(); // the number itself may have been cut off
++    return JSON.parse(text.slice(start, at)) as number;
++  };
++  let result: unknown;
++  try { result = value(); } catch (error) { if (error instanceof Incomplete) return {}; throw error; }
++  if (text.slice(at).trim()) throw new SyntaxError("invalid JSON");
++  return result;
++};
++
++/**
++ * Tool input JSON from streamed fragments. A block that never received its stop
++ * event is parsed leniently, keeping every complete value (what the SDK stream
++ * helpers report). Input that is not JSON at all is kept as the raw string.
++ */
++export const parseToolInput = (buffer: string, complete = true): unknown => {
++  if (!buffer) return {};
++  try { return JSON.parse(buffer); } catch { /* fall through */ }
++  if (!complete) {
++    try { return parsePartialJson(buffer); } catch { /* fall through */ }
++  }
++  return buffer;
++};
++
++type ChatChoice = { index: number; role?: string; content: string[]; refusal: string[]; toolCalls: Map<number, { id?: string; type: string; name?: string; arguments: string[] }>; functionCall?: { name?: string; arguments: string[] }; finishReason?: string | null; logprobs?: { content: unknown[] | null; refusal: unknown[] | null } };
++type GeminiCandidate = { index: number; role?: string; parts: Json[]; finishReason?: string; extra: Json };
++
++/** Folds stream chunks into the provider's non-streamed response shape. */
++export class StreamAccumulator {
++  kind?: "chat" | "responses" | "anthropic" | "bedrockInvoke" | "gemini" | "bedrock";
++  private readonly base: Json;
++  private chat: Json = {};
++  private readonly choices = new Map<number, ChatChoice>();
++  private usage: unknown;
++  private response: unknown;
++  private terminalResponse: unknown;
++  private readonly items = new Map<number, Json>();
++  private message?: Json;
++  private json = new Map<number, string>();
++  private stopped = false;
++  private bedrockUsage?: Json;
++  private readonly gemini: Json = {};
++  private readonly candidates = new Map<number, GeminiCandidate>();
++  private readonly converse: Json = {};
++  private readonly blocks = new Map<number, Json>();
++
++  constructor(base: Json = {}) { this.base = base; }
++
++  /** Returns true when the chunk carried model output (what time-to-first-token measures). */
++  private static detect(item: Json): StreamAccumulator["kind"] {
++    if (!("type" in item)) {
++      if (BEDROCK_EVENTS.some(key => key in item)) return "bedrock";
++      if (isRecord(item.chunk) && item.chunk.bytes instanceof Uint8Array) return "bedrockInvoke";
++    }
++    if (typeof item.type === "string") {
++      if (item.type.startsWith("response.")) return "responses";
++      if (ANTHROPIC_EVENTS.has(item.type)) return "anthropic";
++    }
++    if (item.object === "chat.completion.chunk") return "chat";
++    if (Array.isArray(item.candidates) || item.usageMetadata !== undefined) return "gemini";
++    return undefined;
++  }
++
++  /** Returns true when the chunk carried model output (what time-to-first-token measures). */
++  add(item: unknown): boolean {
++    if (!isRecord(item)) return false;
++    // The first recognised chunk fixes the stream kind for the rest of the stream.
++    const kind = this.kind ?? StreamAccumulator.detect(item);
++    if (!kind) return false;
++    this.kind = kind;
++    switch (kind) {
++      case "chat": return this.addChat(item);
++      case "responses": return typeof item.type === "string" ? this.addResponses(item.type, item) : false;
++      case "anthropic": return this.addAnthropic(item);
++      case "gemini": return this.addGemini(item);
++      case "bedrock": {
++        const event = BEDROCK_EVENTS.find(key => key in item);
++        return event ? this.addConverse(event, item[event] as Json) : false;
++      }
++      case "bedrockInvoke": {
++        // Anthropic events inside InvokeModelWithResponseStream chunks.
++        if (!isRecord(item.chunk) || !(item.chunk.bytes instanceof Uint8Array)) return false;
++        const decoded = JSON.parse(new TextDecoder().decode(item.chunk.bytes)) as Json;
++        if (!isRecord(decoded)) return false;
++        if (isRecord(decoded["amazon-bedrock-invocationMetrics"])) this.bedrockUsage = decoded["amazon-bedrock-invocationMetrics"];
++        return this.addAnthropic(decoded);
++      }
++    }
++  }
++
++  result(): unknown {
++    switch (this.kind) {
++      case "chat": return this.chatResult();
++      case "responses": return this.responsesResult();
++      case "bedrockInvoke":
++      case "anthropic": {
++        if (!this.message) return undefined;
++        for (const [index, buffer] of this.json) {
++          const block = this.message.content[index];
++          if (block) block.input = parseToolInput(buffer, false);
++        }
++        const message = { ...this.message };
++        if (this.bedrockUsage && !message.usage) message.usage = { input_tokens: this.bedrockUsage.inputTokenCount, output_tokens: this.bedrockUsage.outputTokenCount };
++        return message;
++      }
++      case "gemini": return this.geminiResult();
++      case "bedrock": return this.converseResult();
++      default: return undefined;
++    }
++  }
++
++  /** Whether the provider signalled the end of the response (vs. a stream cut short). */
++  terminal(): boolean {
++    switch (this.kind) {
++      case "chat": return [...this.choices.values()].some(choice => choice.finishReason != null);
++      case "responses": return this.terminalResponse !== undefined;
++      case "bedrockInvoke":
++      case "anthropic": return this.stopped;
++      case "gemini": return [...this.candidates.values()].some(candidate => candidate.finishReason != null);
++      case "bedrock": return "stopReason" in this.converse;
++      default: return true;
++    }
++  }
++
++  finishReason(): string | undefined {
++    switch (this.kind) {
++      case "chat": return this.choices.get(0)?.finishReason ?? undefined;
++      case "responses": {
++        // Only a terminal event says why the response ended; an in-progress snapshot does not.
++        const response = this.terminalResponse as Json | undefined;
++        const reason = response?.incomplete_details?.reason;
++        return response?.status === undefined ? undefined : reason ? `${response.status}:${reason}` : response.status;
++      }
++      case "bedrockInvoke":
++      case "anthropic": return this.message?.stop_reason ?? undefined;
++      case "gemini": return this.candidates.get(0)?.finishReason;
++      case "bedrock": return this.converse.stopReason;
++      default: return undefined;
++    }
++  }
++
++  // ---- OpenAI chat completions ----
++  private addChat(chunk: Json): boolean {
++    for (const key of ["id", "created", "model", "service_tier", "system_fingerprint"]) {
++      const first = !Object.keys(this.chat).length || key === "service_tier" || key === "system_fingerprint";
++      if (chunk[key] != null && (first || !(key in this.chat))) this.chat[key] = chunk[key];
++    }
++    if (chunk.usage != null) this.usage = chunk.usage;
++    let content = false;
++    for (const choice of (chunk.choices ?? []) as Json[]) {
++      const index = choice.index ?? 0;
++      let state = this.choices.get(index);
++      if (!state) { state = { index, content: [], refusal: [], toolCalls: new Map() }; this.choices.set(index, state); }
++      const delta = choice.delta as Json | undefined;
++      if (delta) {
++        if (delta.role) state.role = delta.role;
++        if (delta.content) { state.content.push(delta.content); content = true; }
++        if (delta.refusal) { state.refusal.push(delta.refusal); content = true; }
++        for (const call of (delta.tool_calls ?? []) as Json[]) {
++          content = true;
++          const position = call.index ?? 0;
++          let entry = state.toolCalls.get(position);
++          if (!entry) { entry = { type: "function", arguments: [] }; state.toolCalls.set(position, entry); }
++          if (call.id) entry.id = call.id;
++          if (call.type) entry.type = call.type;
++          if (call.function?.name) entry.name = call.function.name;
++          if (call.function?.arguments) entry.arguments.push(call.function.arguments);
++        }
++        if (delta.function_call) {
++          content = true;
++          state.functionCall ??= { arguments: [] };
++          if (delta.function_call.name) state.functionCall.name = delta.function_call.name;
++          if (delta.function_call.arguments) state.functionCall.arguments.push(delta.function_call.arguments);
++        }
++      }
++      if (choice.finish_reason != null) state.finishReason = choice.finish_reason;
++      if (choice.logprobs != null) {
++        state.logprobs ??= { content: null, refusal: null };
++        for (const key of ["content", "refusal"] as const) {
++          const values = choice.logprobs[key] as unknown[] | null | undefined;
++          if (values?.length) state.logprobs[key] = [...(state.logprobs[key] ?? []), ...plain(values)];
++        }
++      }
++    }
++    return content;
++  }
++
++  private chatResult(): Json {
++    const choices = [...this.choices.values()].sort((a, b) => a.index - b.index).map(state => {
++      const message: Json = { role: state.role ?? "assistant", content: state.content.length ? state.content.join("") : null };
++      if (state.refusal.length) message.refusal = state.refusal.join("");
++      if (state.toolCalls.size) {
++        message.tool_calls = [...state.toolCalls.entries()].sort(([a], [b]) => a - b)
++          .map(([, call]) => ({ id: call.id, type: call.type, function: { name: call.name, arguments: call.arguments.join("") } }));
++      }
++      if (state.functionCall) message.function_call = { name: state.functionCall.name, arguments: state.functionCall.arguments.join("") };
++      return { index: state.index, message, finish_reason: state.finishReason ?? null, ...(state.logprobs ? { logprobs: state.logprobs } : {}) };
++    });
++    return {
++      id: this.chat.id, object: "chat.completion", created: this.chat.created, model: this.chat.model, choices,
++      ...("service_tier" in this.chat ? { service_tier: this.chat.service_tier } : {}),
++      ...("system_fingerprint" in this.chat ? { system_fingerprint: this.chat.system_fingerprint } : {}),
++      ...(this.usage != null ? { usage: plain(this.usage) } : {}),
++    };
++  }
++
++  // ---- OpenAI Responses ----
++  private addResponses(type: string, event: Json): boolean {
++    if (event.response !== undefined) {
++      if (type === "response.completed" || type === "response.incomplete" || type === "response.failed") this.terminalResponse = event.response;
++      else this.response = event.response;
++      return false;
++    }
++    const index = event.output_index as number;
++    if (type === "response.output_item.added" || type === "response.output_item.done") { this.items.set(index, plain(event.item)); return false; }
++    const item = this.items.get(index);
++    if (!item) return type.endsWith(".delta");
++    const part = (position: number): Json[] => {
++      const parts = (item.content ??= []) as Json[];
++      while (parts.length <= position) parts.push(null as unknown as Json);
++      return parts;
++    };
++    if (type === "response.content_part.added") part(event.content_index ?? 0)[event.content_index ?? 0] = plain(event.part);
++    else if (type === "response.output_text.delta" || type === "response.refusal.delta") {
++      const position = event.content_index ?? 0, parts = part(position);
++      const field = type === "response.output_text.delta" ? "text" : "refusal";
++      parts[position] ??= { type: field === "text" ? "output_text" : "refusal", [field]: "" };
++      parts[position]![field] = (parts[position]![field] ?? "") + (event.delta ?? "");
++    } else if (type === "response.function_call_arguments.delta") item.arguments = (item.arguments ?? "") + (event.delta ?? "");
++    return type.endsWith(".delta");
++  }
++
++  private responsesResult(): unknown {
++    if (this.terminalResponse !== undefined) return plain(this.terminalResponse);
++    if (this.response === undefined && !this.items.size) return undefined;
++    const result: Json = this.response !== undefined ? plain(this.response) : { object: "response" };
++    result.output = [...this.items.entries()].sort(([a], [b]) => a - b).map(([, item]) => item);
++    return result;
++  }
++
++  // ---- Anthropic messages ----
++  private addAnthropic(event: Json): boolean {
++    const type = event.type;
++    if (type === "message_start") {
++      this.message = plain(event.message);
++      this.message!.content = [...(this.message!.content ?? [])];
++      this.json = new Map();
++      return false;
++    }
++    const message = this.message;
++    if (!message) return false;
++    const content = message.content as Json[];
++    if (type === "content_block_start") {
++      while (content.length <= event.index) content.push(null as unknown as Json);
++      content[event.index] = plain(event.content_block);
++      return false;
++    }
++    if (type === "content_block_delta") {
++      const block = content[event.index];
++      if (!block) return false;
++      const delta = event.delta as Json;
++      switch (delta?.type) {
++        case "text_delta": block.text = (block.text ?? "") + (delta.text ?? ""); break;
++        case "input_json_delta": this.json.set(event.index, (this.json.get(event.index) ?? "") + (delta.partial_json ?? "")); break;
++        case "thinking_delta": block.thinking = (block.thinking ?? "") + (delta.thinking ?? ""); break;
++        case "signature_delta": block.signature = delta.signature; break;
++        case "citations_delta": block.citations = [...(block.citations ?? []), plain(delta.citation)]; break;
++        default: return false;
++      }
++      return true;
++    }
++    if (type === "content_block_stop") {
++      const buffer = this.json.get(event.index);
++      if (buffer !== undefined && content[event.index]) { content[event.index]!.input = parseToolInput(buffer); this.json.delete(event.index); }
++      return false;
++    }
++    if (type === "message_stop") { this.stopped = true; return false; }
++    if (type === "message_delta") {
++      Object.assign(message, plain(event.delta) ?? {});
++      if (isRecord(event.usage)) message.usage = { ...(message.usage ?? {}), ...defined(plain(event.usage)) };
++    }
++    return false;
++  }
++
++  // ---- Gemini ----
++  private addGemini(chunk: Json): boolean {
++    for (const key of ["modelVersion", "responseId", "createTime", "promptFeedback"]) if (chunk[key] != null) this.gemini[key] = chunk[key];
++    // Gemini reports cumulative counts on every chunk; the last one is final.
++    if (chunk.usageMetadata != null) this.usage = chunk.usageMetadata;
++    let content = false;
++    (chunk.candidates as Json[] | undefined ?? []).forEach((candidate, position) => {
++      const index = candidate.index ?? position;
++      let state = this.candidates.get(index);
++      if (!state) { state = { index, parts: [], extra: {} }; this.candidates.set(index, state); }
++      if (candidate.content?.role) state.role = candidate.content.role;
++      for (const part of (candidate.content?.parts ?? []) as Json[]) {
++        if (typeof part.text === "string") {
++          content ||= part.text.length > 0;
++          const thought = Boolean(part.thought), previous = state.parts.at(-1);
++          let target: Json;
++          if (previous && typeof previous.text === "string" && Boolean(previous.thought) === thought) { previous.text += part.text; target = previous; }
++          else { target = { text: part.text, ...(thought ? { thought: true } : {}) }; state.parts.push(target); }
++          if (part.thoughtSignature != null) target.thoughtSignature = part.thoughtSignature;
++        } else { content = true; state.parts.push(defined(plain(part))); }
++      }
++      if (candidate.finishReason != null) state.finishReason = candidate.finishReason;
++      for (const key of ["safetyRatings", "citationMetadata", "groundingMetadata", "avgLogprobs"]) if (candidate[key] != null) state.extra[key] = candidate[key];
++    });
++    return content;
++  }
++
++  private geminiResult(): Json {
++    const candidates = [...this.candidates.values()].sort((a, b) => a.index - b.index).map(state => ({
++      content: { parts: state.parts, role: state.role ?? "model" },
++      ...(state.finishReason != null ? { finishReason: state.finishReason } : {}),
++      index: state.index,
++      ...plain(state.extra),
++    }));
++    return { candidates, ...(this.usage != null ? { usageMetadata: plain(this.usage) } : {}), ...plain(this.gemini) };
++  }
++
++  // ---- Bedrock converseStream ----
++  private addConverse(event: (typeof BEDROCK_EVENTS)[number], body: Json): boolean {
++    const index = body?.contentBlockIndex ?? 0;
++    switch (event) {
++      case "messageStart": this.converse.role = body.role; return false;
++      case "contentBlockStart": {
++        const tool = body.start?.toolUse;
++        this.blocks.set(index, tool ? { toolUse: { ...plain(tool), input: {} } } : plain(body.start ?? {}));
++        return false;
++      }
++      case "contentBlockDelta": {
++        const delta = body.delta ?? {}, block = this.blocks.get(index) ?? {};
++        this.blocks.set(index, block);
++        if (delta.text !== undefined) block.text = (block.text ?? "") + delta.text;
++        else if (delta.toolUse !== undefined) (block._input ??= [] as string[]).push(delta.toolUse.input ?? "");
++        else if (delta.reasoningContent !== undefined) {
++          const reasoning = delta.reasoningContent, target = ((block.reasoningContent ??= {}).reasoningText ??= {});
++          if (reasoning.text !== undefined) target.text = (target.text ?? "") + reasoning.text;
++          if (reasoning.signature !== undefined) target.signature = reasoning.signature;
++          if (reasoning.redactedContent !== undefined) block.reasoningContent.redactedContent = plain(reasoning.redactedContent);
++        } else return false;
++        return true;
++      }
++      case "contentBlockStop": {
++        const block = this.blocks.get(index);
++        if (block?._input) { (block.toolUse ??= {}).input = parseToolInput((block._input as string[]).join("")); delete block._input; }
++        return false;
++      }
++      case "messageStop":
++        this.converse.stopReason = body.stopReason;
++        if (body.additionalModelResponseFields !== undefined) this.converse.additionalModelResponseFields = plain(body.additionalModelResponseFields);
++        return false;
++      case "metadata":
++        for (const key of ["usage", "metrics", "trace", "performanceConfig"]) if (body[key] != null) this.converse[key] = plain(body[key]);
++        return false;
++    }
++  }
++
++  private converseResult(): Json {
++    const content = [...this.blocks.entries()].sort(([a], [b]) => a - b).map(([, value]) => {
++      const block = { ...value };
++      if (block._input) { block.toolUse = { ...block.toolUse, input: parseToolInput((block._input as string[]).join(""), false) }; delete block._input; }
++      return block;
++    });
++    const result: Json = { ...defined(this.base), output: { message: { role: this.converse.role ?? "assistant", content } } };
++    for (const key of ["stopReason", "usage", "metrics", "additionalModelResponseFields", "trace", "performanceConfig"]) if (key in this.converse) result[key] = this.converse[key];
++    return result;
++  }
++}
++
++const abandoned = new FinalizationRegistry<StreamRecorder>(recorder => recorder.finish("abandoned"));
++
++/**
++ * Per-stream timing and reconstruction state; finishes its span exactly once.
++ * A recorder only counts as an open stream after start(), which is called once
++ * its hook is in place; a recorder that never starts never finishes anything.
++ */
++export class StreamRecorder {
++  readonly accumulator: StreamAccumulator;
++  chunks = 0;
++  firstChunk?: number;
++  firstToken?: number;
++  reconstructionFailed = false;
++  finished = false;
++  active = false;
++  /** Overrides the output reconstructed from chunks (streams observed through a final result). */
++  output?: unknown;
++  extraTiming: Json = {};
++
++  constructor(
++    private readonly onStart: (recorder: StreamRecorder) => void,
++    private readonly onFinish: (recorder: StreamRecorder, end: StreamEnd, error?: unknown) => void,
++    readonly started: number,
++    base?: Json,
++  ) {
++    this.accumulator = new StreamAccumulator(base);
++  }
++
++  start(owner: object): void {
++    this.active = true;
++    this.onStart(this);
++    abandoned.register(owner, this, this);
++  }
++
++  observe(item: unknown): void {
++    if (this.finished) return;
++    const now = performance.now();
++    this.chunks++;
++    this.firstChunk ??= now;
++    if (this.reconstructionFailed) return;
++    let carriedOutput: boolean;
++    try { carriedOutput = this.accumulator.add(item); }
++    catch { this.reconstructionFailed = true; return; } // telemetry must never break the application's stream
++    if (carriedOutput) this.firstToken ??= now;
++  }
++
++  finish(end: StreamEnd, error?: unknown): void {
++    if (this.finished || !this.active) return;
++    this.finished = true;
++    abandoned.unregister(this);
++    // Runs inside the application's iteration and inside SDK event emitters:
++    // a telemetry failure here must never reach the application.
++    try { this.onFinish(this, end, error); } catch { /* telemetry only */ }
++  }
++
++  timing(): Json {
++    const ms = (at?: number) => at === undefined ? undefined : Math.round((at - this.started) * 1000) / 1000;
++    return defined({ timeToFirstChunkMs: ms(this.firstChunk), timeToFirstTokenMs: ms(this.firstToken), chunks: this.chunks, ...this.extraTiming });
++  }
++}
++
++const isAbortError = (error: unknown): boolean =>
++  error instanceof Error && (error.name === "AbortError" || error.name === "APIUserAbortError");
++
++async function* observe<T>(source: AsyncIterable<T>, recorder: StreamRecorder, aborted: () => boolean = () => false): AsyncGenerator<T> {
++  let handedOver = false;
++  try {
++    for await (const item of source) {
++      recorder.observe(item);
++      handedOver = true;
++      yield item;
++      handedOver = false;
++    }
++    // Stainless streams end quietly when the app calls controller.abort().
++    recorder.finish(aborted() ? "aborted" : "completed");
++  } catch (error) {
++    recorder.finish(isAbortError(error) ? "aborted" : "failed", error);
++    throw error;
++  } finally {
++    // Still suspended at a yield: the app stopped reading (break, return()).
++    if (handedOver) recorder.finish("closed");
++  }
++}
++
++const iterable = <T>(iterator: AsyncIterator<T>): AsyncIterable<T> =>
++  Symbol.asyncIterator in iterator ? iterator as unknown as AsyncIterable<T> : { [Symbol.asyncIterator]: () => iterator };
++
++/** Stainless-generated SDK streams (openai, @anthropic-ai/sdk). */
++const isProviderStream = (value: unknown): value is { iterator: () => AsyncIterator<unknown>; controller: AbortController } =>
++  isRecord(value) && typeof value.iterator === "function" && value.controller instanceof AbortController && typeof (value as any)[Symbol.asyncIterator] === "function";
++
++/** SDK stream helpers (messages.stream(), chat.completions.stream(), responses.stream()). */
++const isStreamHelper = (value: unknown): value is { _emit: (event: string, ...args: unknown[]) => unknown; aborted?: boolean } =>
++  isRecord(value) && typeof value._emit === "function" && typeof value.on === "function" && typeof value.abort === "function";
++
++// Native or transpiled (tslib) async generators, e.g. @google/genai generateContentStream.
++const isAsyncGenerator = (value: unknown): value is AsyncGenerator<unknown> =>
++  isRecord(value) && typeof value.next === "function" && typeof value.return === "function" && typeof (value as any)[Symbol.asyncIterator] === "function";
++
++/** Vercel AI SDK streamText results (observed through their final-result promises, never consumed). */
++const isStreamTextResult = (value: unknown): value is Json =>
++  isRecord(value) && ["_steps", "_totalUsage", "_finishReason"].every(key => isRecord(value[key]) && typeof value[key].resolve === "function" && "promise" in value[key]);
++
++// Each hook returns false, leaving the object as it was, when it cannot be
++// installed (frozen or non-writable properties, accessors that ignore writes).
++// The call is then recorded as in 0.1.5: one span, with no stream data.
++const replace = <K extends string>(target: Record<K, unknown>, key: K, value: unknown): boolean => {
++  const had = Object.prototype.hasOwnProperty.call(target, key), previous = target[key];
++  try {
++    target[key] = value;
++    if (target[key] === value) return true;
++  } catch { /* fall through */ }
++  try {
++    if (had) target[key] = previous;
++    else delete target[key];
++  } catch { /* nothing more to undo */ }
++  return false;
++};
++
++const observeProviderStream = (stream: { iterator: () => AsyncIterator<unknown>; controller: AbortController }, recorder: StreamRecorder): boolean => {
++  const original = stream.iterator;
++  return replace(stream as unknown as Record<string, unknown>, "iterator",
++    () => observe(iterable(original.call(stream)), recorder, () => stream.controller.signal.aborted));
++};
++
++const observeStreamHelper = (helper: { _emit: (event: string, ...args: unknown[]) => unknown; aborted?: boolean }, recorder: StreamRecorder): boolean => {
++  const emit = helper._emit;
++  return replace(helper as unknown as Record<string, unknown>, "_emit", function observedEmit(this: unknown, event: string, ...args: unknown[]) {
++    try {
++      if (event === "streamEvent" || event === "chunk" || event === "event") recorder.observe(args[0]);
++      else if (event === "error") recorder.finish("failed", args[0]);
++      else if (event === "abort") recorder.finish("aborted", args[0]);
++      else if (event === "end") recorder.finish(helper.aborted ? "aborted" : "completed");
++    } catch { /* telemetry only */ }
++    return emit.call(this, event, ...args);
++  });
++};
++
++const observeStreamText = (result: Json, recorder: StreamRecorder): void => {
++  // Reading these promises does not pull from the stream (unlike the public getters, which consume it).
++  const settled = (key: string): Promise<any> => Promise.resolve(result[key].promise);
++  Promise.all([settled("_steps"), settled("_totalUsage"), settled("_finishReason")]).then(([steps, totalUsage, finishReason]) => {
++    const last = (steps as Json[]).at(-1) ?? {};
++    const firstOutput = (steps as Json[])[0]?.performance?.timeToFirstOutputMs;
++    if (typeof firstOutput === "number") recorder.extraTiming.timeToFirstOutputMs = firstOutput;
++    recorder.extraTiming.steps = (steps as Json[]).length;
++    recorder.output = defined({
++      text: last.text,
++      reasoningText: last.reasoningText,
++      toolCalls: last.toolCalls,
++      toolResults: last.toolResults,
++      finishReason,
++      usage: last.usage,
++      totalUsage,
++      response: last.response ? defined({ id: last.response.id, modelId: last.response.modelId, timestamp: last.response.timestamp }) : undefined,
++    });
++    recorder.finish("completed");
++  }, error => recorder.finish("failed", error));
++};
++
++export type RecorderFactory = (base?: Json) => StreamRecorder;
++
++/**
++ * Starts observing `value` if it is a provider stream. Returns the object to
++ * hand back to the application (usually `value` itself), or undefined when
++ * `value` is not a stream or cannot be observed; the caller then records the
++ * call as an ordinary one.
++ */
++export const instrumentStream = (value: unknown, method: string, makeRecorder: RecorderFactory): unknown => {
++  const started = (recorder: StreamRecorder, owner: object, returned: unknown = value): unknown => { recorder.start(owner); return returned; };
++  if (isProviderStream(value)) {
++    const recorder = makeRecorder();
++    return observeProviderStream(value, recorder) ? started(recorder, value) : undefined;
++  }
++  if (isStreamHelper(value)) {
++    const recorder = makeRecorder();
++    return observeStreamHelper(value, recorder) ? started(recorder, value) : undefined;
++  }
++  if (isRecord(value) && isRecord(value.$metadata)) {
++    // Bedrock ConverseStream / InvokeModelWithResponseStream outputs.
++    for (const key of ["stream", "body"] as const) {
++      const events = value[key];
++      if (isRecord(events) && typeof events[Symbol.asyncIterator as any] === "function") {
++        const recorder = makeRecorder(key === "stream" ? { $metadata: value.$metadata } : undefined);
++        const original = (events as any)[Symbol.asyncIterator];
++        const hooked = replace(events as any, Symbol.asyncIterator as any, () => observe(iterable(original.call(events)), recorder));
++        return hooked ? started(recorder, events) : undefined;
++      }
++    }
++    return undefined;
++  }
++  if (/stream/i.test(method)) {
++    if (isAsyncGenerator(value)) {
++      const recorder = makeRecorder();
++      const observed = observe(value, recorder);
++      return started(recorder, observed, observed);
++    }
++    if (isStreamTextResult(value)) {
++      const recorder = makeRecorder();
++      started(recorder, value);
++      observeStreamText(value, recorder);
++      return value;
++    }
++  }
++  return undefined;
++};
++
++export const streamRequested = (args: unknown[]): boolean => isRecord(args[0]) && args[0].stream === true;
+diff --git a/test/streaming.test.ts b/test/streaming.test.ts
+new file mode 100644
+index 0000000..4f81bc4
+--- /dev/null
++++ b/test/streaming.test.ts
+@@ -0,0 +1,663 @@
++// Streamed provider calls, checked against the real provider SDKs and a local mock server (no network).
++//
++// Ground truth: each fixture in scripts/fixtures/streaming has the non-streamed
++// equivalent of its stream next to it. The span recorded for the stream must
++// match the span the same SDK records for that non-streamed response.
++import assert from "node:assert/strict";
++import { readFileSync } from "node:fs";
++import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
++import { after, test } from "node:test";
++import { gunzipSync } from "node:zlib";
++
++import Anthropic from "@anthropic-ai/sdk";
++import { MessageStream } from "@anthropic-ai/sdk/lib/MessageStream";
++import { BedrockRuntimeClient, ConverseCommand, ConverseStreamCommand, InvokeModelWithResponseStreamCommand } from "@aws-sdk/client-bedrock-runtime";
++import { GoogleGenAI } from "@google/genai";
++import { EventStreamCodec } from "@smithy/core/event-streams";
++import { fromUtf8, toUtf8 } from "@smithy/core/serde";
++import { NodeHttpHandler } from "@smithy/node-http-handler";
++import { generateText, streamText } from "ai";
++import { convertArrayToReadableStream, MockLanguageModelV4 } from "ai/test";
++import OpenAI from "openai";
++import { Stream } from "openai/streaming";
++
++import { Papaya } from "../src/index.js";
++
++type Span = Record<string, any>;
++type Json = Record<string, any>;
++
++const FIXTURES = new URL("../scripts/fixtures/streaming/", import.meta.url);
++const fixture = (path: string): string => readFileSync(new URL(path, FIXTURES), "utf8");
++const expected = (path: string): any => JSON.parse(fixture(path));
++const EDGE_CASES = expected("edge-cases.json") as { cases: Array<{ id: string; sdks: string[] }> };
++// An edge case counts as covered only once a test exercising it has passed.
++const covered = new Set<string>();
++const testCase = (ids: string[], name: string, fn: () => Promise<void>): void => {
++  test(`${ids.join(" ")}: ${name}`, async () => { await fn(); ids.forEach(item => covered.add(item)); });
++};
++
++const strip = (value: unknown): any => JSON.parse(JSON.stringify(value, (_key, item) => item === null ? undefined : item));
++const sseEvents = (text: string): string[] => text.replace(/\r\n/g, "\n").split("\n\n").filter(block => block.trim()).map(block => block + "\n\n");
++const codec = new EventStreamCodec(toUtf8, fromUtf8);
++const frame = (event: string, body: unknown): Buffer => Buffer.from(codec.encode({
++  headers: { ":event-type": { type: "string", value: event }, ":message-type": { type: "string", value: "event" }, ":content-type": { type: "string", value: "application/json" } },
++  body: fromUtf8(JSON.stringify(body)),
++}));
++const bedrockStream = (path: string): Buffer[] => (expected(path) as Array<{ event: string; payload: unknown }>).map(item => frame(item.event, item.payload));
++const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
++
++// ---- local provider server ----
++type Route = { status: number; contentType: string; chunks: Buffer[]; delayMs: number };
++const routes = new Map<string, Route>();
++const requests: Array<{ url: string; body: any }> = [];
++const route = (key: string, body: string | Buffer[] | Json, options: { contentType?: string; status?: number; delayMs?: number } = {}): void => {
++  const chunks = typeof body === "string" ? sseEvents(body).map(event => Buffer.from(event))
++    : Array.isArray(body) ? body : [Buffer.from(JSON.stringify(body))];
++  const contentType = options.contentType ?? (typeof body === "string" ? "text/event-stream" : "application/json");
++  routes.set(key, { status: options.status ?? 200, contentType, chunks, delayMs: options.delayMs ?? 0 });
++};
++const server = createServer((req: IncomingMessage, res: ServerResponse) => {
++  let raw = "";
++  req.on("data", chunk => { raw += chunk; });
++  req.on("end", async () => {
++    let body: unknown;
++    try { body = JSON.parse(raw); } catch { body = raw; }
++    requests.push({ url: req.url!, body });
++    const key = [...routes.keys()].sort((a, b) => b.length - a.length).find(item => req.url!.includes(item));
++    const found = key && routes.get(key);
++    if (!found) { res.writeHead(404); res.end(); return; }
++    res.writeHead(found.status, { "content-type": found.contentType });
++    res.on("error", () => {});
++    for (const chunk of found.chunks) {
++      if (res.destroyed) return;
++      res.write(chunk);
++      if (found.delayMs) await sleep(found.delayMs);
++    }
++    res.end();
++  });
++});
++await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
++const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
++after(() => server.close());
++
++// ---- capture: Papaya's exporter posts here instead of to Papaya ----
++const ENDPOINT = "https://papaya.example/api/v1/ingest/traces";
++const captured: Json[] = [];
++const realFetch = globalThis.fetch;
++globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
++  if (!String(input instanceof Request ? input.url : input).startsWith(ENDPOINT)) return realFetch(input, init);
++  let body = init?.body as unknown;
++  if (body && typeof body !== "string") {
++    const bytes = Buffer.from(body as Uint8Array);
++    try { body = gunzipSync(bytes).toString(); } catch { body = bytes.toString(); }
++  }
++  const batch = JSON.parse(body as string) as Json;
++  captured.push(batch);
++  return new Response(JSON.stringify({ accepted: batch.traces?.length ?? 0, rejected: 0 }), { status: 202, headers: { "content-type": "application/json" } });
++}) as typeof fetch;
++
++const newPapaya = (options: Json = {}): Papaya => Papaya.init({ apiKey: "papaya-test-token", endpoint: ENDPOINT, capture: "full", ...options });
++const traces = async (papaya: Papaya): Promise<Json[]> => {
++  await papaya.flush();
++  const found = captured.flatMap(batch => batch.traces ?? []);
++  captured.length = 0;
++  return found;
++};
++const spans = async (papaya: Papaya): Promise<Span[]> => (await traces(papaya)).flatMap(trace => trace.spans).filter((span: Span) => span.kind === "llm");
++const onlySpan = async (papaya: Papaya): Promise<Span> => {
++  const found = await spans(papaya);
++  assert.equal(found.length, 1, JSON.stringify(found.map(span => span.name)));
++  return found[0]!;
++};
++const sameCapture = (streamed: Span, nonStreamed: Span, drop: string[] = []): void => {
++  const left = strip(streamed.outputPayload.value), right = strip(nonStreamed.outputPayload.value);
++  for (const key of drop) { delete left[key]; delete right[key]; }
++  assert.deepEqual(left, right);
++  assert.deepEqual(streamed.usage, nonStreamed.usage);
++  assert.deepEqual(streamed.modelRef, nonStreamed.modelRef);
++  assert.equal(streamed.status, "success");
++  assert.equal(streamed.attributes.stream.end, "completed");
++};
++
++const openai = (papaya?: Papaya) => { const client = new OpenAI({ apiKey: "sk-test", baseURL: `${base}/v1`, maxRetries: 0 }); return papaya ? papaya.openai(client) : client; };
++const anthropic = (papaya?: Papaya) => { const client = new Anthropic({ apiKey: "sk-test", baseURL: base, maxRetries: 0 }); return papaya ? papaya.anthropic(client) : client; };
++const gemini = (papaya?: Papaya) => { const client = new GoogleGenAI({ apiKey: "test", httpOptions: { baseUrl: base } }); return papaya ? papaya.gemini(client) : client; };
++const bedrock = (papaya?: Papaya) => {
++  const client = new BedrockRuntimeClient({ region: "us-east-1", endpoint: base, credentials: { accessKeyId: "test", secretAccessKey: "test" }, requestHandler: new NodeHttpHandler(), maxAttempts: 1 });
++  return papaya ? papaya.bedrock(client) : client;
++};
++const drain = async (iterable: AsyncIterable<unknown>): Promise<unknown[]> => { const out: unknown[] = []; for await (const item of iterable) out.push(item); return out; };
++const hi = [{ role: "user" as const, content: "hi" }];
++
++// ---------------------------------------------------------------------------
++// R: the reconstructed output and usage equal the non-streamed response
++// ---------------------------------------------------------------------------
++
++testCase(["R01", "R03", "R04", "R05", "R06", "R07"], "OpenAI chat streams match non-streamed responses", async () => {
++  const papaya = newPapaya(), client = openai(papaya);
++  for (const name of ["text", "finish-length", "refusal", "logprobs", "tool-call", "parallel-tool-calls", "multiple-choices"]) {
++    const truth = expected(`openai-chat/${name}.response.json`);
++    route("/chat/completions", truth);
++    await client.chat.completions.create({ model: "gpt-4o-2024-08-06", messages: hi });
++    const nonStreamed = await onlySpan(papaya);
++    route("/chat/completions", fixture(`openai-chat/${name}.sse`));
++    const chunks = await drain(await client.chat.completions.create({ model: "gpt-4o-2024-08-06", messages: hi, stream: true, stream_options: { include_usage: true } }));
++    assert.ok(chunks.length > 1, name);
++    const streamed = await onlySpan(papaya);
++    sameCapture(streamed, nonStreamed);
++    assert.deepEqual(strip(streamed.outputPayload.value), truth, name);
++    assert.equal(streamed.usage.inputTokens, truth.usage.prompt_tokens);
++    assert.equal(streamed.usage.outputTokens, truth.usage.completion_tokens);
++    assert.equal(streamed.attributes.stream.finishReason, truth.choices[0].finish_reason);
++
++    await client.chat.completions.stream({ model: "gpt-4o-2024-08-06", messages: hi, stream_options: { include_usage: true } }).done();
++    sameCapture(await onlySpan(papaya), nonStreamed);
++  }
++});
++
++testCase(["R02"], "OpenAI chat stream without include_usage records no invented usage", async () => {
++  const papaya = newPapaya(), client = openai(papaya);
++  route("/chat/completions", expected("openai-chat/tool-call.response.json"));
++  await client.chat.completions.create({ model: "m", messages: hi });
++  const nonStreamed = await onlySpan(papaya);
++  route("/chat/completions", sseEvents(fixture("openai-chat/tool-call.sse")).filter(event => !event.includes("\"choices\":[],\"usage\"")).join(""));
++  await drain(await client.chat.completions.create({ model: "m", messages: hi, stream: true }));
++  const streamed = await onlySpan(papaya);
++  assert.equal(streamed.usage, undefined);
++  const output = strip(nonStreamed.outputPayload.value);
++  delete output.usage;
++  assert.deepEqual(strip(streamed.outputPayload.value), output);
++  assert.ok(streamed.attributes.stream.timeToFirstTokenMs > 0);
++});
++
++testCase(["R08", "R09", "R10"], "OpenAI Responses streams match non-streamed responses", async () => {
++  const papaya = newPapaya(), client = openai(papaya);
++  for (const [name, reason] of [["text", "completed"], ["function-call", "completed"], ["incomplete", "incomplete:max_output_tokens"]] as const) {
++    route("/responses", expected(`openai-responses/${name}.response.json`));
++    await client.responses.create({ model: "gpt-5.4-mini", input: "hi" });
++    const nonStreamed = await onlySpan(papaya);
++    route("/responses", fixture(`openai-responses/${name}.sse`));
++    const events = await drain(await client.responses.create({ model: "gpt-5.4-mini", input: "hi", stream: true })) as Json[];
++    assert.match(events.at(-1)!.type, /^response\.(completed|incomplete)$/);
++    const streamed = await onlySpan(papaya);
++    // output_text is an SDK convenience added to non-streamed results only.
++    sameCapture(streamed, nonStreamed, ["output_text"]);
++    assert.equal(streamed.attributes.stream.finishReason, reason);
++    await client.responses.stream({ model: "gpt-5.4-mini", input: "hi" }).done();
++    sameCapture(await onlySpan(papaya), nonStreamed, ["output_text"]);
++  }
++});
++
++testCase(["R27"], "a Responses stream cut off before its terminal event is rebuilt from deltas", async () => {
++  const papaya = newPapaya(), client = openai(papaya);
++  const truth = expected("openai-responses/truncated.expected.json");
++  route("/responses", fixture("openai-responses/truncated.sse"));
++  const events = await drain(await client.responses.create({ model: "gpt-5.4-mini", input: "hi", stream: true })) as Json[];
++  assert.equal(events.at(-1)!.type, "response.function_call_arguments.delta");
++  const span = await onlySpan(papaya);
++  assert.deepEqual([span.status, span.attributes.stream.end], ["partial", "truncated"]);
++  assert.deepEqual(strip(span.outputPayload.value), strip(truth));
++  assert.equal(span.usage, undefined);
++  assert.equal(span.attributes.stream.finishReason, undefined);
++});
++
++testCase(["R11", "R12", "R13", "R14", "R15", "R16", "R17", "R18", "R19", "R20", "R21"], "Anthropic streams match non-streamed messages", async () => {
++  const papaya = newPapaya(), client = anthropic(papaya);
++  for (const name of ["haiku-5-5-text", "haiku-5-5-tools", "haiku-5-5-thinking", "haiku-5-5-maxtok", "sdk-basic", "sdk-citations", "sdk-tool-use",
++    "sdk-server-tool-use", "sdk-message-delta-fields", "sdk-message-delta-omitted-usage", "sdk-refusal", "sdk-incomplete-partial-json", "sdk-unknown-events", "sdk-tool-use-invalid-json"]) {
++    const truth = expected(`anthropic/${name}.response.json`);
++    route("/v1/messages", truth);
++    await client.messages.create({ model: truth.model, max_tokens: 64, messages: hi });
++    const nonStreamed = await onlySpan(papaya);
++    route("/v1/messages", fixture(`anthropic/${name}.sse`));
++    await drain(await client.messages.create({ model: truth.model, max_tokens: 64, messages: hi, stream: true }));
++    const streamed = await onlySpan(papaya);
++    sameCapture(streamed, nonStreamed);
++    assert.deepEqual(strip(streamed.outputPayload.value), truth, name);
++    assert.equal(streamed.attributes.stream.finishReason, truth.stop_reason);
++    if (name === "sdk-tool-use-invalid-json" || name === "sdk-unknown-events") continue; // the SDK helper itself rejects these streams
++    const final = await client.messages.stream({ model: truth.model, max_tokens: 64, messages: hi }).finalMessage();
++    assert.equal(final.usage.output_tokens, truth.usage.output_tokens);
++    sameCapture(await onlySpan(papaya), nonStreamed);
++  }
++});
++
++testCase(["R22", "R23"], "Gemini streams match non-streamed responses", async () => {
++  const papaya = newPapaya(), client = gemini(papaya);
++  for (const name of ["text-thoughts", "function-calls"]) {
++    route(":generateContent", expected(`gemini/${name}.response.json`));
++    await client.models.generateContent({ model: "gemini-3.5-flash", contents: "hi" });
++    const nonStreamed = await onlySpan(papaya);
++    route(":streamGenerateContent", fixture(`gemini/${name}.sse`));
++    const chunks = await drain(await client.models.generateContentStream({ model: "gemini-3.5-flash", contents: "hi" }));
++    assert.ok(chunks.length > 1);
++    const streamed = await onlySpan(papaya);
++    // sdkHttpResponse carries transport headers; automaticFunctionCallingHistory is a non-streamed SDK field.
++    sameCapture(streamed, nonStreamed, ["sdkHttpResponse", "automaticFunctionCallingHistory"]);
++    assert.equal(streamed.attributes.stream.finishReason, "STOP");
++  }
++});
++
++testCase(["R28"], "a Gemini function-call part keeps its thought signature across chunks", async () => {
++  const papaya = newPapaya(), client = gemini(papaya);
++  const truth = expected("gemini/function-call-signature.response.json");
++  route(":generateContent", truth);
++  await client.models.generateContent({ model: "gemini-3.5-flash", contents: "hi" });
++  const nonStreamed = await onlySpan(papaya);
++  route(":streamGenerateContent", fixture("gemini/function-call-signature.sse"));
++  const chunks = await drain(await client.models.generateContentStream({ model: "gemini-3.5-flash", contents: "hi" }));
++  assert.equal(chunks.length, 5);
++  const streamed = await onlySpan(papaya);
++  sameCapture(streamed, nonStreamed, ["sdkHttpResponse", "automaticFunctionCallingHistory"]);
++  assert.deepEqual(strip(streamed.outputPayload.value).candidates, truth.candidates);
++  assert.deepEqual(streamed.usage, nonStreamed.usage);
++});
++
++testCase(["R24", "R25"], "Bedrock streams match non-streamed responses", async () => {
++  const papaya = newPapaya(), client = bedrock(papaya);
++  const messages = [{ role: "user" as const, content: [{ text: "hi" }] }];
++  route("/converse", expected("bedrock/converse-tool-use.response.json"));
++  await client.send(new ConverseCommand({ modelId: "anthropic.claude-haiku-5-5", messages }));
++  const nonStreamed = await onlySpan(papaya);
++  route("/converse-stream", bedrockStream("bedrock/converse-tool-use.events.json"), { contentType: "application/vnd.amazon.eventstream" });
++  const response = await client.send(new ConverseStreamCommand({ modelId: "anthropic.claude-haiku-5-5", messages }));
++  const events = await drain(response.stream!) as Json[];
++  assert.ok("metadata" in events.at(-1)!);
++  const streamed = await onlySpan(papaya);
++  assert.ok(streamed.outputPayload.value.$metadata);
++  sameCapture(streamed, nonStreamed, ["$metadata"]);
++  assert.equal(streamed.usage.cacheReadInputTokens, 256);
++
++  route("/invoke-with-response-stream", bedrockStream("bedrock/invoke-anthropic.events.json"), { contentType: "application/vnd.amazon.eventstream" });
++  const invoked = await client.send(new InvokeModelWithResponseStreamCommand({ modelId: "anthropic.claude-haiku-5-5", body: JSON.stringify({ messages: [] }) }));
++  const decoded = (await drain(invoked.body!) as Json[]).map(event => JSON.parse(new TextDecoder().decode(event.chunk.bytes)));
++  assert.equal(decoded.at(-1).type, "message_stop");
++  const span = await onlySpan(papaya);
++  assert.deepEqual(strip(span.outputPayload.value), strip(expected("bedrock/invoke-anthropic.response.json")));
++  assert.deepEqual(span.usage, { inputTokens: 19, outputTokens: 9, totalTokens: 28 });
++});
++
++testCase(["R26"], "Vercel AI SDK streamText is captured without extra stream consumption", async () => {
++  const usage = { inputTokens: { total: 31, noCache: 23, cacheRead: 8, cacheWrite: 0 }, outputTokens: { total: 12, text: 9, reasoning: 3 } };
++  const finishReason = { unified: "tool-calls", raw: "tool_use" };
++  const toolCall = { type: "tool-call", toolCallId: "call_1", toolName: "get_reservation", input: "{\"reservation_id\":\"ZFA04Y\"}" };
++  let pulls = 0;
++  const model = () => new MockLanguageModelV4({
++    provider: "mock", modelId: "vercel-stream",
++    doGenerate: { content: [{ type: "text", text: "Let me check." }, toolCall as any], finishReason, usage, warnings: [] } as any,
++    doStream: async () => ({ stream: new ReadableStream({
++      start(controller) {
++        for (const part of [{ type: "stream-start", warnings: [] }, { type: "response-metadata", id: "resp-1", modelId: "vercel-stream" }, { type: "text-start", id: "t" },
++          { type: "text-delta", id: "t", delta: "Let me " }, { type: "text-delta", id: "t", delta: "check." }, { type: "text-end", id: "t" }, toolCall, { type: "finish", finishReason, usage }]) controller.enqueue(part);
++        controller.close();
++      },
++      pull() { pulls++; },
++    }) as any }),
++  });
++  const papaya = newPapaya(), sdk = papaya.vercel({ generateText, streamText });
++  const generated = await sdk.generateText({ model: model(), prompt: "hi" });
++  const nonStreamed = await onlySpan(papaya);
++
++  // Before anything is read, the wrapped result has pulled the provider stream exactly as often as an unwrapped one.
++  const idlePulls = async (run: () => unknown): Promise<number> => { pulls = 0; run(); await sleep(20); return pulls; };
++  assert.equal(await idlePulls(() => sdk.streamText({ model: model(), prompt: "hi" })), await idlePulls(() => streamText({ model: model(), prompt: "hi" })));
++  const result = sdk.streamText({ model: model(), prompt: "hi" });
++  await sleep(20);
++  assert.deepEqual(await spans(papaya), []); // nothing consumed yet, so nothing recorded yet
++  let text = "";
++  for await (const delta of result.textStream) text += delta;
++  assert.equal(text, generated.text);
++  const streamed = await onlySpan(papaya);
++  assert.equal(streamed.status, "success");
++  assert.deepEqual(streamed.usage, nonStreamed.usage);
++  assert.deepEqual(streamed.modelRef, nonStreamed.modelRef);
++  const output = streamed.outputPayload.value;
++  assert.equal(generated.text, "Let me check.");
++  // generateText exposes text through a getter, so the non-streamed capture holds it in its steps.
++  assert.equal(nonStreamed.outputPayload.value.steps.at(-1).content[0].text, "Let me check.");
++  assert.equal(output.text, "Let me check.");
++  assert.deepEqual(output.toolCalls.map((call: Json) => [call.toolName, call.input]), [["get_reservation", { reservation_id: "ZFA04Y" }]]);
++  assert.equal(output.finishReason, "tool-calls");
++  assert.equal(streamed.attributes.stream.finishReason, "tool-calls");
++  assert.equal(typeof streamed.attributes.stream.timeToFirstOutputMs, "number");
++
++  // Unwrapped and wrapped streamText pull the provider stream the same number of times.
++  const pullsFor = async (wrapped: boolean) => {
++    pulls = 0;
++    const run = (wrapped ? sdk.streamText : streamText)({ model: model(), prompt: "hi" });
++    await drain(run.textStream);
++    return pulls;
++  };
++  assert.equal(await pullsFor(true), await pullsFor(false));
++  await spans(papaya);
++});
++
++// ---------------------------------------------------------------------------
++// L: lifecycle
++// ---------------------------------------------------------------------------
++
++testCase(["L01"], "for-await, manual next(), tee() and helpers record identical spans", async () => {
++  const papaya = newPapaya();
++  route("/chat/completions", fixture("openai-chat/tool-call.sse"));
++  const comparable = (span: Span) => [strip(span.outputPayload.value), span.usage, span.status, span.attributes.stream.end];
++  const request = { model: "m", messages: hi, stream: true as const };
++  await drain(await openai(papaya).chat.completions.create(request));
++  const manual = await openai(papaya).chat.completions.create(request);
++  const iterator = manual[Symbol.asyncIterator]();
++  while (!(await iterator.next()).done) { /* manual pulls */ }
++  const [left, right] = (await openai(papaya).chat.completions.create(request)).tee();
++  await Promise.all([drain(left), drain(right)]);
++  const reader = (await openai(papaya).chat.completions.create(request)).toReadableStream().getReader();
++  while (!(await reader.read()).done) { /* ReadableStream pulls */ }
++  await openai(papaya).chat.completions.stream({ model: "m", messages: hi }).done();
++  const recorded = (await spans(papaya)).map(comparable);
++  assert.equal(recorded.length, 5);
++  for (const item of recorded) assert.deepEqual(item, recorded[0]);
++});
++
++testCase(["L02"], "early exit records partial output", async () => {
++  const papaya = newPapaya();
++  route("/chat/completions", fixture("openai-chat/text.sse"));
++  let received = "";
++  for await (const chunk of await openai(papaya).chat.completions.create({ model: "m", messages: hi, stream: true })) {
++    received += chunk.choices[0]?.delta.content ?? "";
++    if (received.length > 20) break;
++  }
++  const span = await onlySpan(papaya);
++  assert.deepEqual([span.status, span.attributes.stream.end], ["partial", "closed"]);
++  assert.equal(span.outputPayload.value.choices[0].message.content, received);
++  assert.equal(span.usage, undefined);
++
++  route("/v1/messages", fixture("anthropic/haiku-5-5-text.sse"));
++  let first = "";
++  for await (const event of await anthropic(papaya).messages.create({ model: "m", max_tokens: 8, messages: hi, stream: true })) {
++    if (event.type === "content_block_delta" && event.delta.type === "text_delta") { first = event.delta.text; break; }
++  }
++  const closed = await onlySpan(papaya);
++  assert.deepEqual([closed.status, closed.attributes.stream.end], ["partial", "closed"]);
++  assert.equal(closed.outputPayload.value.content[0].text, first);
++});
++
++testCase(["L03"], "provider error mid-stream propagates unchanged and is recorded", async () => {
++  const papaya = newPapaya();
++  const events = sseEvents(fixture("anthropic/haiku-5-5-text.sse")).slice(0, 6);
++  events.push("event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}\n\n");
++  route("/v1/messages", events.join(""));
++  const stream = await anthropic(papaya).messages.create({ model: "m", max_tokens: 8, messages: hi, stream: true });
++  let caught: unknown;
++  try { await drain(stream); } catch (error) { caught = error; }
++  assert.ok(caught instanceof Anthropic.APIError);
++  const span = await onlySpan(papaya);
++  assert.deepEqual([span.status, span.attributes.stream.end], ["failed", "failed"]);
++  assert.match(span.error.message, /Overloaded/);
++  assert.ok(span.outputPayload.value.content[0].text);
++});
++
++testCase(["L04"], "a stream that is never iterated is recorded as abandoned", async () => {
++  assert.equal(typeof globalThis.gc, "function", "run with node --expose-gc (npm test does)");
++  const papaya = newPapaya();
++  route("/chat/completions", fixture("openai-chat/text.sse"));
++  const requestsBefore = requests.length;
++  await (async () => { await openai(papaya).chat.completions.create({ model: "m", messages: hi, stream: true }); })();
++  route(":streamGenerateContent", fixture("gemini/text-thoughts.sse"));
++  await (async () => { await gemini(papaya).models.generateContentStream({ model: "gemini-3.5-flash", contents: "hi" }); })();
++  let found: Span[] = [];
++  for (let attempt = 0; attempt < 50 && found.length < 2; attempt++) {
++    globalThis.gc!();
++    await sleep(10);
++    found = found.concat(await spans(papaya));
++  }
++  assert.deepEqual(found.map(span => [span.status, span.attributes.stream.end, span.attributes.stream.chunks ?? 0]).sort(),
++    [["partial", "abandoned", 0], ["partial", "abandoned", 0]]);
++  assert.equal(requests.length - requestsBefore, 2);
++});
++
++testCase(["L05"], "HTTP error before the stream starts", async () => {
++  const papaya = newPapaya();
++  route("/chat/completions", { error: { message: "bad model", type: "invalid_request_error" } }, { status: 400 });
++  await assert.rejects(openai(papaya).chat.completions.create({ model: "m", messages: hi, stream: true }), OpenAI.BadRequestError);
++  route("/v1/messages", { type: "error", error: { type: "authentication_error", message: "bad key" } }, { status: 401 });
++  await assert.rejects(anthropic(papaya).messages.stream({ model: "m", max_tokens: 8, messages: hi }).finalMessage(), Anthropic.AuthenticationError);
++  const recorded = await spans(papaya);
++  assert.deepEqual(recorded.map(span => span.status), ["failed", "failed"]);
++  assert.match(recorded[0]!.error.message, /bad model/);
++  assert.match(recorded[1]!.error.message, /bad key/);
++});
++
++testCase(["L06"], "a stream consumed after its run scope exits completes the trace", async () => {
++  const papaya = newPapaya();
++  route("/v1/messages", fixture("anthropic/haiku-5-5-tools.sse"));
++  const client = anthropic(papaya);
++  const stream = await papaya.run({ workflowKey: "streaming_http_response" }, async () => client.messages.create({ model: "m", max_tokens: 8, messages: hi, stream: true }));
++  assert.deepEqual(await spans(papaya), []); // the trace waits for its open stream
++  await drain(stream);
++  const [trace] = await traces(papaya);
++  const llm = trace!.spans.find((span: Span) => span.kind === "llm");
++  assert.equal(trace!.spans[0].status, "success");
++  assert.equal(llm.status, "success");
++  assert.equal(llm.outputPayload.value.content.length, 2);
++});
++
++testCase(["L07", "L08"], "implicit trace and timing follow the stream", async () => {
++  const papaya = newPapaya();
++  route("/chat/completions", fixture("openai-chat/finish-length.sse"), { delayMs: 50 });
++  const stream = await openai(papaya).chat.completions.create({ model: "m", messages: hi, stream: true });
++  const returnedAt = Date.now();
++  await drain(stream);
++  const [trace] = await traces(papaya);
++  const [root, llm] = trace!.spans;
++  const at = (value: string) => Date.parse(value);
++  assert.ok(at(llm.endedAt) - returnedAt >= 150);
++  assert.ok(at(root.endedAt) >= at(llm.endedAt));
++  const timing = llm.attributes.stream;
++  assert.ok(timing.timeToFirstChunkMs <= timing.timeToFirstTokenMs);
++  assert.ok(timing.timeToFirstTokenMs < at(llm.endedAt) - at(llm.startedAt));
++  assert.equal(timing.chunks, 4);
++});
++
++testCase(["L10"], "controller.abort() and helper abort() are recorded as aborted", async () => {
++  const papaya = newPapaya();
++  route("/chat/completions", fixture("openai-chat/text.sse"), { delayMs: 20 });
++  const stream = await openai(papaya).chat.completions.create({ model: "m", messages: hi, stream: true });
++  let seen = 0;
++  for await (const _chunk of stream) if (++seen === 2) stream.controller.abort();
++  const span = await onlySpan(papaya);
++  assert.deepEqual([span.status, span.attributes.stream.end], ["partial", "aborted"]);
++
++  route("/v1/messages", fixture("anthropic/haiku-5-5-text.sse"), { delayMs: 20 });
++  const helper = anthropic(papaya).messages.stream({ model: "m", max_tokens: 8, messages: hi });
++  helper.on("text", () => helper.abort());
++  await assert.rejects(helper.finalMessage(), Anthropic.APIUserAbortError);
++  const aborted = await onlySpan(papaya);
++  assert.deepEqual([aborted.status, aborted.attributes.stream.end], ["partial", "aborted"]);
++  assert.ok(aborted.outputPayload.value.content[0].text);
++});
++
++testCase(["L11"], "a stream hook that cannot be installed falls back to a plain span", async () => {
++  const papaya = newPapaya(), client = anthropic(papaya);
++  route("/v1/messages", fixture("anthropic/haiku-5-5-text.sse"));
++  const truth = expected("anthropic/haiku-5-5-text.response.json");
++  const descriptor = Object.getOwnPropertyDescriptor(MessageStream.prototype, "_emit")!;
++  // A read-only prototype method makes the per-instance assignment throw in strict mode.
++  Object.defineProperty(MessageStream.prototype, "_emit", { ...descriptor, writable: false });
++  let final: Json;
++  try {
++    final = await papaya.run({ workflowKey: "frozen_helper" }, async () => client.messages.stream({ model: "m", max_tokens: 8, messages: hi }).finalMessage());
++  } finally { Object.defineProperty(MessageStream.prototype, "_emit", descriptor); }
++  assert.equal(final.content[0].text, truth.content[0].text);
++  const [trace] = await traces(papaya);
++  assert.ok(trace, "the trace is exported");
++  const llm = trace.spans.filter((span: Span) => span.kind === "llm");
++  assert.equal(llm.length, 1);
++  assert.equal(llm[0].status, "success");
++  assert.equal(llm[0].attributes?.stream, undefined);
++  assert.equal(papaya.exportStatus().active.unfinishedTraces, 0);
++
++  // Same for a provider stream whose iterator cannot be replaced.
++  route("/chat/completions", fixture("openai-chat/text.sse"));
++  const original = Object.getOwnPropertyDescriptor(Stream.prototype, "iterator");
++  Object.defineProperty(Stream.prototype, "iterator", { configurable: true, get() { return this._frozenIterator; }, set(value) { this._frozenIterator ??= value; } });
++  try {
++    const stream = await papaya.run({ workflowKey: "frozen_stream" }, async () => openai(papaya).chat.completions.create({ model: "m", messages: hi, stream: true }));
++    const chunks = await drain(stream);
++    const reference = await drain(await openai().chat.completions.create({ model: "m", messages: hi, stream: true }));
++    assert.deepEqual(chunks, reference);
++  } finally {
++    if (original) Object.defineProperty(Stream.prototype, "iterator", original); else delete (Stream.prototype as any).iterator;
++  }
++  const plain = await onlySpan(papaya);
++  assert.deepEqual([plain.status, plain.attributes?.stream], ["success", undefined]);
++});
++
++testCase(["L12"], "close() records streams that are still open and exports their traces", async () => {
++  const papaya = newPapaya(), client = anthropic(papaya);
++  route("/v1/messages", expected("anthropic/haiku-5-5-text.response.json"));
++  const stream = await papaya.run({ workflowKey: "held_stream" }, async () => {
++    await client.messages.create({ model: "m", max_tokens: 8, messages: hi });
++    route("/v1/messages", fixture("anthropic/haiku-5-5-text.sse"), { delayMs: 5 });
++    return client.messages.create({ model: "m", max_tokens: 8, messages: hi, stream: true });
++  });
++  const iterator = stream[Symbol.asyncIterator]();
++  for (let i = 0; i < 4; i++) await iterator.next();
++  assert.equal(papaya.exportStatus().active.unfinishedTraces, 1); // waiting for the held stream
++  await papaya.close();
++  const exported = captured.flatMap(batch => batch.traces ?? []);
++  captured.length = 0;
++  assert.equal(exported.length, 1);
++  const llm = exported[0].spans.filter((span: Span) => span.kind === "llm");
++  assert.deepEqual(llm.map((span: Span) => [span.status, span.attributes?.stream?.end]), [["success", undefined], ["partial", "open"]]);
++  assert.equal(llm[1].attributes.stream.chunks, 4);
++  assert.ok(llm[1].outputPayload.value.content[0].text);
++  await iterator.return?.();
++});
++
++// ---------------------------------------------------------------------------
++// T: transparency
++// ---------------------------------------------------------------------------
++
++testCase(["T01"], "the app receives the provider's own objects", async () => {
++  const papaya = newPapaya();
++  route("/chat/completions", fixture("openai-chat/text.sse"));
++  const promise = openai(papaya).chat.completions.create({ model: "m", messages: hi, stream: true });
++  assert.equal(typeof promise.withResponse, "function");
++  const { data, response } = await promise.withResponse();
++  assert.ok(data instanceof Stream);
++  assert.equal(response.status, 200);
++  assert.ok(data.controller instanceof AbortController);
++  assert.ok((await drain(data)).length > 1);
++
++  route("/v1/messages", fixture("anthropic/haiku-5-5-tools.sse"));
++  const helper = anthropic(papaya).messages.stream({ model: "m", max_tokens: 8, messages: hi });
++  assert.ok(helper instanceof MessageStream);
++  const message = await helper.finalMessage();
++  const tools = message.content.filter(block => block.type === "tool_use");
++  assert.deepEqual(tools.map(block => block.name), ["get_reservation", "get_flight_status"]);
++  assert.deepEqual(tools[1]!.input, { flight_number: "HAT170", date: "2024-05-16" });
++  assert.deepEqual((await spans(papaya)).map(span => span.attributes.stream.end), ["completed", "completed"]);
++});
++
++testCase(["T02", "T03"], "chunks and requests match the unwrapped client", async () => {
++  route("/chat/completions", fixture("openai-chat/parallel-tool-calls.sse"));
++  route("/v1/messages", fixture("anthropic/haiku-5-5-thinking.sse"));
++  route(":streamGenerateContent", fixture("gemini/function-calls.sse"));
++  route("/converse-stream", bedrockStream("bedrock/converse-tool-use.events.json"), { contentType: "application/vnd.amazon.eventstream" });
++  const papaya = newPapaya();
++  const run = async (wrapped: boolean) => {
++    const p = wrapped ? papaya : undefined;
++    const out: unknown[] = [];
++    out.push(...await drain(await openai(p).chat.completions.create({ model: "m", messages: hi, stream: true })));
++    out.push(...await drain(await anthropic(p).messages.create({ model: "m", max_tokens: 8, messages: hi, stream: true })));
++    out.push(...(await drain(await gemini(p).models.generateContentStream({ model: "gemini-3.5-flash", contents: "hi" }))).map(chunk => strip({ ...(chunk as Json), sdkHttpResponse: undefined })));
++    out.push(...await drain((await bedrock(p).send(new ConverseStreamCommand({ modelId: "m", messages: [] }))).stream!));
++    return out;
++  };
++  const before = requests.length;
++  const unwrapped = await run(false);
++  const unwrappedRequests = requests.length - before;
++  assert.deepEqual(await run(true), unwrapped);
++  assert.equal(requests.length - before, 2 * unwrappedRequests);
++  assert.equal((await spans(papaya)).length, 4);
++});
++
++testCase(["T04"], "each chunk reaches the app before the next is pulled", async () => {
++  const papaya = newPapaya(), log: string[] = [];
++  const models = {
++    async generateContentStream() {
++      return (async function* () {
++        for (let index = 0; index < 3; index++) {
++          log.push(`pulled ${index}`);
++          yield { candidates: [{ content: { parts: [{ text: String(index) }], role: "model" }, index: 0 }] };
++        }
++      })();
++    },
++  };
++  for await (const chunk of await papaya.gemini({ models }).models.generateContentStream()) log.push(`got ${chunk.candidates[0]!.content.parts[0]!.text}`);
++  assert.deepEqual(log, ["pulled 0", "got 0", "pulled 1", "got 1", "pulled 2", "got 2"]);
++
++  route("/chat/completions", fixture("openai-chat/finish-length.sse"), { delayMs: 100 });
++  const started = performance.now();
++  let firstAt: number | undefined;
++  for await (const _chunk of await openai(papaya).chat.completions.create({ model: "m", messages: hi, stream: true })) firstAt ??= performance.now() - started;
++  assert.ok(firstAt! < 250, String(firstAt)); // the first chunk arrives long before the ~0.5 s stream ends
++  assert.equal((await spans(papaya)).length, 2);
++});
++
++testCase(["T05"], "reconstruction failures never reach the app", async () => {
++  const papaya = newPapaya();
++  const exploding = { get candidates(): unknown { throw new Error("telemetry-only failure"); } };
++  const models = {
++    async generateContentStream() {
++      return (async function* () {
++        yield exploding;
++        yield { candidates: [{ content: { parts: [{ text: "after" }] }, index: 0 }] };
++      })();
++    },
++  };
++  const received = await drain(await papaya.gemini({ models }).models.generateContentStream());
++  assert.equal(received.length, 2);
++  const span = await onlySpan(papaya);
++  assert.equal(span.outputPayload, undefined);
++  assert.equal(span.attributes.stream.chunks, 2);
++  assert.ok(papaya.exportStatus().diagnostics.some(item => item.code === "stream_reconstruction_failed"));
++});
++
++testCase(["T06"], "capture modes apply to the reconstructed output", async () => {
++  route("/v1/messages", fixture("anthropic/haiku-5-5-text.sse").replace("Airlines overbook fl", "Email ada@example.com: fl"));
++  for (const mode of ["metadata", "redacted", "full"] as const) {
++    const papaya = newPapaya({ capture: mode });
++    await drain(await anthropic(papaya).messages.create({ model: "m", max_tokens: 8, messages: hi, stream: true }));
++    const span = await onlySpan(papaya);
++    assert.equal(span.outputPayload.redactionState, mode);
++    assert.equal(span.usage.outputTokens, 98);
++    const exported = JSON.stringify(span);
++    if (mode === "metadata") { assert.equal(span.outputPayload.value, undefined); assert.ok(span.outputPayload.byteLength > 0); }
++    else if (mode === "redacted") { assert.ok(!exported.includes("ada@example.com")); assert.ok(exported.includes("[redacted-email]")); }
++    else assert.ok(exported.includes("ada@example.com"));
++  }
++});
++
++testCase(["T07"], "papaya call options are stripped from streamed calls", async () => {
++  const papaya = newPapaya();
++  route("/chat/completions", fixture("openai-chat/text.sse"));
++  const request = { model: "m", messages: hi, stream: true as const, papaya: { sessionId: "session-9" } };
++  await drain(await openai(papaya).chat.completions.create(request));
++  assert.equal(requests.at(-1)!.body.papaya, undefined);
++  assert.equal(requests.at(-1)!.body.stream, true);
++  const [trace] = await traces(papaya);
++  assert.equal(trace!.sessionId, "session-9");
++});
++
++testCase(["T08"], "a trace byte limit does not affect the app stream", async () => {
++  const papaya = newPapaya({ maxTraceBytes: 1200 });
++  route("/chat/completions", fixture("openai-chat/multiple-choices.sse"));
++  const chunks = await drain(await openai(papaya).chat.completions.create({ model: "m", messages: hi, stream: true }));
++  assert.equal(chunks.length, 49);
++  assert.deepEqual(await spans(papaya), []);
++  assert.ok(papaya.exportStatus().diagnostics.some(item => item.code === "trace_bytes_capacity"));
++});
++
++test("every TypeScript edge case is exercised", () => {
++  const required = new Set(EDGE_CASES.cases.filter(item => item.sdks.includes("typescript")).map(item => item.id));
++  assert.deepEqual([...required].filter(item => !covered.has(item)), []);
++  assert.deepEqual([...covered].filter(item => !required.has(item)), []);
++});
+-- 
+2.50.1 (Apple Git-155)
+
